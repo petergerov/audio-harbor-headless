@@ -75,6 +75,35 @@ Use in “vs” threads and FAQ — not as attack copy on the homepage.
 
 **Wedge line:** *Roon for people whose amp speaks UPnP — without the subscription, and with SACD ISO still in the library.*
 
+### vs. an all-in-one streamer (Eversolo DMP-A10)
+
+The question in forums: “Why a Pi when I can buy a streamer?” These are different classes of device. The DMP-A10 is streamer, DAC and preamp in one box. Headless is the host and source, and the sound comes from the DAC it feeds. So the fair comparison is **Pi + Headless + a DAC you choose** against the **DMP-A10**. Use this for the FAQ and “vs” threads. It is not homepage copy.
+
+| | **Eversolo DMP-A10** | **Raspberry Pi + Audio Harbor Headless** |
+|---|---|---|
+| **Price** | about €3,780 / $3,999 | Pi 5, power supply and case about €100–150, plus the DAC |
+| **DAC / analogue** | ES9039PRO, OCXO clock, linear power supplies, XLR + RCA, two sub outputs | none built in: any USB DAC (Exclusive, DoP) or DAC HAT, so the analogue stage is your choice |
+| **Control** | 6.5″ touchscreen and Eversolo app | web remote at `ahh.local` (PWA, no app, no account) or the Audio Harbor iOS app |
+| **Streaming services** | TIDAL Connect, Qobuz, Amazon Music, Roon Ready, AirPlay, Squeeze Connect, Bluetooth | none, on purpose: the library on disk, USB or SMB / NAS |
+| **Inputs** | USB-B (DAC), 2× optical, 2× coax, HDMI ARC, analogue | S/PDIF for **recording** (e.g. HiFiBerry Digi+ I/O) |
+| **DSP** | 10-band PEQ, FIR filters, loudness, room correction (mic not included) | plugin rack: CLAP, VST3, LV2. LSP graphic and parametric EQ, compressor, limiter and loudness come with it. A/B bypass without a dropout. An empty rack stays bit-perfect |
+| **DSD / SACD** | DSD, SACD ISO | DSF, DFF, SACD ISO with DST. DoP to the DAC, or DSD→PCM at its own level, and the badge says which |
+| **Network output** | is a renderer itself | drives **any** UPnP / DLNA renderer like a DAC: gapless, DoP over the network, hand playback over without losing the position |
+| **Media server** | DLNA / UPnP | DLNA server; one NAS library for every host in the house |
+| **Recording** | — | S/PDIF bit-perfect to FLAC, split into tracks, takes managed from the remote |
+| **Signal path shown** | sample rate on screen | path badge: rate, bits and path (`Exclusive`, `Shared` with resampling, `Network`, `FX`) |
+| **Open / extensible** | closed firmware | source on GitHub, REST API, GPIO start signal for the amp, updates from Settings |
+
+**Where the DMP-A10 wins:** streaming services, Roon and AirPlay in one box; a strong analogue stage and preamp with nothing else to buy; HDMI ARC for the TV; room correction with its own measurement; a screen on the device.
+
+**Where Pi + Headless wins:** a fraction of the price, even with a very good DAC. Real plugins instead of a fixed PEQ. An honest path badge. Any network player in the house as an output. S/PDIF recording. Open, scriptable, updated from the phone.
+
+**They are not either/or.** The DMP-A10 is a UPnP renderer, so Headless can play to it as a network output. The Pi is then the library, rack and remote, and the A10 is the DAC. Do not claim this works until it has been tested on a real A10 (see *Known-good renderer list* in the launch checklist).
+
+**Short answer for threads:** *If you stream TIDAL or Qobuz and want one box with a great analogue stage, buy the A10. If your music is files you own and you already have a good DAC, a Pi with Headless does more with them for a tenth of the price. Or use both.*
+
+Facts about the DMP-A10 come from dealer pages and reviews (What Hi-Fi?, Hi-Fi+, The Absolute Sound, Ecoustics), as of December 2026. Check prices and features again before you publish.
+
 ## Differentiation (claim → proof)
 
 | Claim | Proof in product |
