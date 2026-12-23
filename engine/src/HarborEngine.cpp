@@ -34,13 +34,13 @@ void applyStoredOutputLocked() {
 
 const char* harbor_engine_version(void) {
 #if defined(__APPLE__)
-  return "1.2.9-macos-coreaudio";
+  return "1.2.10-macos-coreaudio";
 #elif defined(__linux__)
-  return "1.2.9-linux-alsa";
+  return "1.2.10-linux-alsa";
 #elif defined(_WIN32)
-  return "1.2.9-windows-wasapi";
+  return "1.2.10-windows-wasapi";
 #else
-  return "1.2.9";
+  return "1.2.10";
 #endif
 }
 
