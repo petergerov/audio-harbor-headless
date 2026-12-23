@@ -14,6 +14,7 @@ import {
 } from './engine/bridge.js';
 import { appRootPath, dataDir } from './paths.js';
 import { insertsOf, presetName, presetOf, summaryOf, type RackPreset, type RackPresetSummary } from './rackPresets.js';
+import { HarborError } from './errors.js';
 
 /** A plugin installed on this machine, as harbor-fx describes it. */
 export interface RackPlugin {
@@ -188,14 +189,7 @@ const DESCRIBE_TIMEOUT_MS = 20000;
 /** Plugin files described at once (each in its own harbor-fx). */
 const DESCRIBE_PARALLEL = 6;
 
-export class RackError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400
-  ) {
-    super(message);
-  }
-}
+export class RackError extends HarborError {}
 
 function rackPath(): string {
   return path.join(dataDir(), 'rack.json');

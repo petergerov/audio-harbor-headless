@@ -7,6 +7,7 @@ import { parseFile } from 'music-metadata';
 import { artworkDir, cataloguePath } from '../paths.js';
 import type { Album, Artist, AudioFormat, BrowseScope, Track } from '../types.js';
 import { isSacdIso, listSacdTracks, parseSacdPath } from './sacd.js';
+import { HarborError } from '../errors.js';
 
 export const AUDIO_EXT = new Set([
   '.flac',
@@ -956,7 +957,7 @@ export class Catalogue extends EventEmitter {
 
   createPlaylist(name: string, paths: string[] = []): { id: string; name: string; paths: string[] } {
     const trimmed = name.trim();
-    if (!trimmed) throw new Error('name required');
+    if (!trimmed) throw new HarborError('name required');
     const id = crypto.randomUUID();
     const unique = [...new Set(paths.filter((p) => Boolean(this.getTrack(p))))];
     // A new playlist goes to the top, as on the Mac.
@@ -969,21 +970,21 @@ export class Catalogue extends EventEmitter {
 
   renamePlaylist(id: string, name: string): void {
     const trimmed = name.trim();
-    if (!trimmed) throw new Error('name required');
+    if (!trimmed) throw new HarborError('name required');
     const r = this.db.prepare('UPDATE playlists SET name = ? WHERE id = ?').run(trimmed, id);
-    if (r.changes === 0) throw new Error('playlist not found');
+    if (r.changes === 0) throw new HarborError('playlist not found', 404);
   }
 
   deletePlaylist(id: string): void {
     const r = this.db.prepare('DELETE FROM playlists WHERE id = ?').run(id);
-    if (r.changes === 0) throw new Error('playlist not found');
+    if (r.changes === 0) throw new HarborError('playlist not found', 404);
   }
 
   addPathsToPlaylist(id: string, paths: string[]): number {
     const row = this.db.prepare('SELECT paths_json FROM playlists WHERE id = ?').get(id) as
       | { paths_json: string }
       | undefined;
-    if (!row) throw new Error('playlist not found');
+    if (!row) throw new HarborError('playlist not found', 404);
     const current = JSON.parse(row.paths_json) as string[];
     const known = new Set(current);
     let added = 0;
@@ -1005,7 +1006,7 @@ export class Catalogue extends EventEmitter {
     const row = this.db.prepare('SELECT paths_json FROM playlists WHERE id = ?').get(id) as
       | { paths_json: string }
       | undefined;
-    if (!row) throw new Error('playlist not found');
+    if (!row) throw new HarborError('playlist not found', 404);
     const snapshot = JSON.parse(row.paths_json) as string[];
     const held = new Set(snapshot);
     const removed = [...new Set(paths)].filter((p) => held.has(p));
@@ -1023,7 +1024,7 @@ export class Catalogue extends EventEmitter {
    */
   restorePlaylistPaths(id: string, snapshot: string[], removed: string[]): boolean {
     const playlist = this.getPlaylist(id);
-    if (!playlist) throw new Error('playlist not found');
+    if (!playlist) throw new HarborError('playlist not found', 404);
     const current = playlist.paths;
     const kept = new Set(current);
     const back = new Set(removed);
@@ -1078,7 +1079,7 @@ export class Catalogue extends EventEmitter {
    */
   reorderPlaylistTracks(id: string, orderedPaths: string[]): boolean {
     const playlist = this.getPlaylist(id);
-    if (!playlist) throw new Error('playlist not found');
+    if (!playlist) throw new HarborError('playlist not found', 404);
     const next = fillSlots(playlist.paths, orderedPaths);
     if (!next) return false;
     this.db.prepare('UPDATE playlists SET paths_json = ? WHERE id = ?').run(JSON.stringify(next), playlist.id);
@@ -1120,7 +1121,7 @@ export class Catalogue extends EventEmitter {
    */
   exportPlaylists(folder: string): { folder: string; written: number; empty: string[]; failed: string[] } {
     const target = path.resolve(folder);
-    if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) throw new Error('folder not found');
+    if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) throw new HarborError('folder not found');
     const used = new Set<string>();
     let written = 0;
     const empty: string[] = [];
@@ -1169,7 +1170,7 @@ export class Catalogue extends EventEmitter {
 
   addLabelToPaths(label: string, paths: string[]): number {
     const name = label.trim();
-    if (!name) throw new Error('name required');
+    if (!name) throw new HarborError('name required');
     const stmt = this.db.prepare(
       'INSERT OR IGNORE INTO labels (catalogue_path, label) VALUES (?, ?)'
     );
@@ -1206,7 +1207,7 @@ export class Catalogue extends EventEmitter {
   renameLabel(from: string, to: string): number {
     const prev = from.trim();
     const next = to.trim();
-    if (!prev || !next) throw new Error('name required');
+    if (!prev || !next) throw new HarborError('name required');
     if (prev === next) return 0;
     // Move associations; ignore conflicts already tagged with the new name.
     const rows = this.db
@@ -1323,7 +1324,7 @@ export class Catalogue extends EventEmitter {
   }
 
   applyTrackEdit(cataloguePathValue: string, edit: Record<string, unknown>): void {
-    if (!this.getTrack(cataloguePathValue)) throw new Error('track not found');
+    if (!this.getTrack(cataloguePathValue)) throw new HarborError('track not found', 404);
     this.applyTracksEdit([cataloguePathValue], edit);
   }
 
@@ -1354,7 +1355,7 @@ export class Catalogue extends EventEmitter {
       this.removeLabelFromPaths(name, paths);
       return;
     }
-    throw new Error('unknown edit');
+    throw new HarborError('unknown edit');
   }
 
   /**

@@ -5,11 +5,12 @@ import net from 'node:net';
 import path from 'node:path';
 import { harborMountFor } from '../drives.js';
 import { isUnderRoots } from './catalogue.js';
+import { HarborError } from '../errors.js';
 
 /** Playing a track whose folder, drive or share is not connected. */
-export class SourceUnavailableError extends Error {
+export class SourceUnavailableError extends HarborError {
   constructor(track: { title: string }) {
-    super(`Not connected — cannot play "${track.title}" now`);
+    super(`Not connected — cannot play "${track.title}" now`, 409);
   }
 }
 

@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
+import { HarborError } from './errors.js';
 
 const run = promisify(execFile);
 
@@ -32,7 +33,7 @@ export interface PowerStatus {
   } | null;
 }
 
-export class PowerError extends Error {}
+export class PowerError extends HarborError {}
 
 const BUTTON_STATES: PowerButtonState[] = ['off', 'on', 'builtin', 'external', 'blocked', 'unsupported'];
 

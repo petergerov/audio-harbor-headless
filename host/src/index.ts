@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import qrcode from 'qrcode-terminal';
 import { AccessPolicy } from './access.js';
-import { buildServer, loadPairing, printPairingInfo, rotatePin } from './api/server.js';
+import { buildServer, printPairingInfo } from './api/server.js';
 import { configLacked, loadConfig, saveConfig } from './config.js';
 import { engineVersion } from './engine/bridge.js';
 import { Catalogue, isUnderRoots } from './library/catalogue.js';
@@ -10,6 +10,7 @@ import { SourceOrigins } from './library/origins.js';
 import { SourceMonitor } from './library/sources.js';
 import { lanBaseUrl } from './net.js';
 import { HostPower } from './hostPower.js';
+import { loadPairing, rotatePin } from './pairing.js';
 import { hostPackagePath } from './paths.js';
 import { PlaybackService } from './playback/service.js';
 import { KeepAwake } from './power.js';

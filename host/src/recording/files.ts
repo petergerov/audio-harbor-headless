@@ -3,6 +3,7 @@ import path from 'node:path';
 import { AUDIO_EXT } from '../library/catalogue.js';
 import type { Track } from '../types.js';
 import { readFlacTags, writeFlacTags } from './flacTags.js';
+import { HarborError } from '../errors.js';
 
 /** Raw takes wait here (hidden: the library scan skips dot folders). */
 export const TAKES_DIR = '.takes';
@@ -11,7 +12,7 @@ export const KEPT_SUFFIX = '.kept.wav';
 
 const isRawTake = (name: string) => name.endsWith('.raw.wav') || name.endsWith(KEPT_SUFFIX);
 
-export class RecordingFilesError extends Error {}
+export class RecordingFilesError extends HarborError {}
 
 /** What the library offers the recordings folder. */
 export interface RecordingsLibrary {

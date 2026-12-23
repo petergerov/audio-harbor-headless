@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { HarborError } from './errors.js';
 
 const run = promisify(execFile);
 
@@ -61,7 +62,7 @@ interface FstabEntry {
   fsType: string;
 }
 
-export class DriveError extends Error {}
+export class DriveError extends HarborError {}
 
 let allowed: boolean | null = null;
 

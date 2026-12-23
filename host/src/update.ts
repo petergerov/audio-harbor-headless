@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { promisify } from 'node:util';
 import { appRootPath } from './paths.js';
+import { HarborError } from './errors.js';
 
 const run = promisify(execFile);
 
@@ -45,7 +46,7 @@ export interface UpdateStatus {
   message: string | null;
 }
 
-export class UpdateError extends Error {}
+export class UpdateError extends HarborError {}
 
 interface Release {
   tag: string;

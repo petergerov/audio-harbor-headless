@@ -25,7 +25,7 @@ flowchart TB
   end
 
   subgraph host["host — one Node process"]
-    api["api/server.ts<br/>REST, WebSocket, web/dist<br/>:8887"]
+    api["api/<br/>REST, WebSocket, web/dist<br/>:8887"]
     bonjour["remote/bonjour.ts<br/>Harbor frame protocol<br/>:8888"]
     mediaserver["upnp/mediaServer.ts<br/>DLNA server :8300"]
     playback["playback/service.ts<br/>PlaybackService"]
@@ -99,7 +99,9 @@ engine/            C++ addon (harbor_engine.node)
   third_party/       dr_flac, dr_mp3, dr_wav, clap (headers), vst3 (SDK hosting subset), json.hpp
 host/src/
   index.ts           composition root and CLI: serve | pair | rescan
-  api/server.ts      Fastify REST + WebSocket + web remote files
+  api/               Fastify: server.ts puts it together (REST, WebSocket, web remote files), security.ts
+                     guards it, http.ts validates and answers errors, routes/ has one plugin per area
+  errors.ts          HarborError: an error with a message for the user and an HTTP status
   playback/service.ts  PlaybackService: queue, output routing, gapless
   library/           Catalogue (SQLite), SACD ISO parsing and extraction
   upnp/              network players (control point, media HTTP, planner) and the DLNA server
@@ -228,7 +230,7 @@ player ◀── FxStage.read() ◀── ring ◀── worker ─────�
 
 | Module | Job |
 |---|---|
-| `api/server.ts` | Fastify: REST under `/api/v1`, WebSocket `/api/v1/ws` (pushes `nowPlaying`, `queue`, `settings`, `scan` and `rack`), the web remote from `web/dist`. `GET` / `PUT /api/v1/settings` read and change the same Settings snapshot the iOS app gets. With `remote.require_pairing` on, every API route except health and pairing needs a token (`Authorization: Bearer` or `?token=`); off (the default), none does. `GET` / `PUT /api/v1/access` read and switch it. |
+| `api/` | Fastify, one plugin per area in `routes/`: REST under `/api/v1`, WebSocket `/api/v1/ws` (pushes `nowPlaying`, `queue`, `settings`, `scan` and `rack`), the web remote from `web/dist`. `GET` / `PUT /api/v1/settings` read and change the same Settings snapshot the iOS app gets. With `remote.require_pairing` on, every API route except health and pairing needs a token (`Authorization: Bearer` or `?token=`); off (the default), none does. `GET` / `PUT /api/v1/access` read and switch it. `security.ts` checks that on the route the router matched, never on the raw URL (`/%61pi/…` is the same route). Other websites are kept out whether or not a code is needed: no CORS headers go out, and the WebSocket and every writing request answer 403 when a browser's `Origin` is not the host it is talking to; apps send no `Origin`. Bodies, queries and path values are checked against TypeBox schemas, which also give the handlers their types; body values are not converted (`"yes"` is no boolean). Errors go through one handler: throw a `HarborError` with a status, or a subclass such as `RackError`, and the client gets `{ "error": "…" }`; anything else is logged and answers 500. |
 | `playback/service.ts` | Queue (album, artist, folder, playlist or label, with that source for the remotes; a playlist's id rides along, so `reorderQueue` moves the playlist with the queue and `playlistReordered` moves a playing queue with its playlist, unshuffled only), repeat, transport, output pick, DSD→PCM level. Routes to the engine or the `NetworkPlayer`. A tap on the track already loaded pauses or resumes it; a pause while a track loads keeps it from starting. Moving between this host and a network player, or changing what DSD becomes on one, reloads the current track at the same position. Emits `nowPlaying`, `queue` and `settings`. |
 | `library/catalogue.ts` | SQLite catalogue: `tracks`, `labels`, `playlists`, `tracks_fts`. A scan walks the roots, skips unchanged files by mtime, reads tags with music-metadata and stores cover art by hash. A root that is missing, or empty while it still has tracks (an unmounted share), is skipped, so its tracks, labels and playlist entries stay. A track's identity is its absolute path; an SACD track is `disc.iso#sacd/N`. Playlists and labels are sets of paths; playlists keep a `position` (dragged order, new ones on top), and a reorder fills the slots the listed entries held (`fillSlots`). `exportPlaylists` writes M3U8 files like the Mac's `M3UWriter`. A removal answers what it took out and the entries before it; `restorePlaylistPaths` (Undo) puts them back where they stood, keeping songs added since. `labelChoices` says for every label whether none, some or all of several songs carry it. |
 | `library/sources.ts` | `SourceMonitor`: whether each library root is connected — readable and not empty — looked at every 30 s and when roots, drives or shares change. Never on Harbor's own threads: a Harbor drive is looked up by its UUID in `/dev/disk/by-uuid`, a share's server is asked on port 445, then `find` in a child process reads the folder (20 s timeout). A stat of an unplugged automount or a gone share would otherwise hang the event loop or libuv's pool threads, and with them every request. Tracks, albums and folders of a root that is not connected carry `available: false`: listed and found by search (folders from the catalogue, not the disk), not playable (409), skipped in the queue, hidden from UPnP sharing. |
@@ -341,7 +343,7 @@ One automated test so far; everything else is checked by hand:
 
 | To … | Change |
 |---|---|
-| add an API route | `host/src/api/server.ts`, its client in `web/src/api/*Api.ts`, types in both `types.ts` |
+| add an API route | the plugin in `host/src/api/routes/` with a schema for what it takes (a new plugin: also `ROUTES` in `server.ts`), its client in `web/src/api/*Api.ts`, types in both `types.ts` |
 | add a config key | `HarborConfig` in `host/src/types.ts`, load / save in `config.ts`, `config.example.toml`, README |
 | support a format on network players | `PASSTHROUGH` / planner in `host/src/upnp/networkMedia.ts`; a decoder in `engine/src/FrameSource.cpp` when it must become WAV |
 | add an output backend | an `IPlayer` in `engine/src/`, `PlayerFactory.cpp`, `CMakeLists.txt` |

@@ -49,6 +49,7 @@ import type {
   RepeatMode,
   Track,
 } from '../types.js';
+import { HarborError } from '../errors.js';
 
 const LOOSE_QUEUE: QueueSource = { kind: 'Queue', name: null };
 
@@ -240,7 +241,7 @@ export class PlaybackService extends EventEmitter {
       return;
     }
     const track = this.catalogue.getTrack(cataloguePath);
-    if (!track) throw new Error('Track not found');
+    if (!track) throw new HarborError('Track not found', 404);
     if (!(await this.catalogue.sources.ensure(cataloguePath))) throw new SourceUnavailableError(track);
     const source: QueueSource = { kind: 'Album', name: track.album };
 

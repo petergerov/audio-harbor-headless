@@ -16,11 +16,12 @@ import {
 } from '../engine/bridge.js';
 import type { HarborConfig, RecordingConfig } from '../types.js';
 import { KEPT_SUFFIX, RecordingFiles, TAKES_DIR, type RecordingsLibrary } from './files.js';
+import { HarborError } from '../errors.js';
 /** No take starts with less free space; a running one stops below the second. */
 const MIN_FREE_TO_START = 2 * 1024 ** 3;
 const MIN_FREE_RUNNING = 512 * 1024 ** 2;
 
-export class RecordingError extends Error {}
+export class RecordingError extends HarborError {}
 
 export type RecordingState = 'idle' | 'recording' | 'finalizing';
 
