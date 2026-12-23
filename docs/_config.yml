@@ -1,0 +1,22 @@
+# GitHub Pages: index.html is served as it is, the Markdown files become pages.
+title: Audio Harbor Headless
+description: Headless hi-res music player for Raspberry Pi, Mac, Linux and Windows.
+url: https://petergerov.github.io
+baseurl: /audio-harbor-headless
+theme: jekyll-theme-primer
+
+defaults:
+  - scope: { path: LINUX.md }
+    values:
+      description: Install Audio Harbor Headless on Raspberry Pi OS, Debian or Ubuntu. One command, a systemd service, USB drives, network shares, updates and troubleshooting.
+  - scope: { path: raspberry-pi.md }
+    values:
+      lang: de
+      description: Raspberry Pi ohne Desktop mit dem WLAN verbinden, Schritt für Schritt im Terminal mit nmtui und nmcli (Raspberry Pi OS Bookworm).
+  - scope: { path: ARCHITECTURE.md }
+    values:
+      description: How Audio Harbor Headless works inside. The native audio engine, the host, the web remote, network players and the plugin rack.
+  # An internal brief: not for search results.
+  - scope: { path: marketing.md }
+    values:
+      noindex: true

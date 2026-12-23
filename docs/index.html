@@ -3,42 +3,70 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Audio Harbor Headless — Audiophile host for Mac, Linux &amp; Windows</title>
-  <meta name="description" content="GUI-less audiophile media host. Harbor web remote (Deck · Catalogue · Settings), native Exclusive / DoP on Mac, Linux, and Windows. UPnP / DLNA network players. Bonjour for the iOS app. Open source." />
-  <meta name="keywords" content="audiophile, headless, bit-perfect, DSD, FLAC, Exclusive, DoP, WASAPI, ALSA, Core Audio, Raspberry Pi, DLNA, Bonjour" />
+  <title>Audio Harbor Headless — Hi-Res Music Player for Raspberry Pi</title>
+  <meta name="description" content="Free headless music player for Raspberry Pi, Mac, Linux and Windows. Bit-perfect FLAC and DSD to your USB DAC or UPnP player, with your phone as the remote." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://petergerov.github.io/audio-harbor-headless/" />
+  <link rel="sitemap" type="application/xml" href="sitemap.xml" />
   <link rel="icon" type="image/png" sizes="32x32" href="images/web/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="images/web/favicon-64.png" />
   <link rel="apple-touch-icon" href="images/web/icon-180.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Audio Harbor Headless — Local. Bit-perfect. No GUI." />
-  <meta property="og:description" content="Run the host on Mac, Linux, or Windows. Harbor Deck remote on phone or desktop. Exclusive, DoP, and honest conversion badges." />
-  <meta property="og:image" content="https://petergerov.github.io/audio-harbor-headless/images/web/icon-180.png" />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Audio Harbor Headless" />
-  <meta name="twitter:description" content="Audiophile media host without a desktop UI. Mac · Linux · Windows · Harbor Deck remote." />
+  <meta property="og:site_name" content="Audio Harbor Headless" />
+  <meta property="og:url" content="https://petergerov.github.io/audio-harbor-headless/" />
+  <meta property="og:title" content="Audio Harbor Headless — Hi-Res Music Player for Raspberry Pi" />
+  <meta property="og:description" content="Free headless music player for Raspberry Pi, Mac, Linux and Windows. Bit-perfect FLAC and DSD to your USB DAC or UPnP player, with your phone as the remote." />
+  <meta property="og:image" content="https://petergerov.github.io/audio-harbor-headless/images/web/og.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The Deck in a browser: turntable stage, a 96 kHz / 24-bit FLAC playing, the queue on the right" />
+  <meta name="twitter:card" content="summary_large_image" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Audio Harbor Headless",
-    "applicationCategory": "MusicApplication",
-    "operatingSystem": "macOS, Linux, Windows",
-    "description": "GUI-less audiophile media host with Exclusive, DoP, Harbor Deck web remote, Bonjour, and DLNA.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "EUR"
-    },
-    "featureList": [
-      "Headless host for Mac, Linux, and Windows",
-      "Native Core Audio / ALSA / WASAPI (Exclusive and DoP)",
-      "Shared, Exclusive, and DoP output modes",
-      "FLAC, ALAC, WAV, AIFF, AAC, MP3, DSF, DFF, SACD ISO",
-      "Harbor web remote: Deck · Catalogue · Settings",
-      "Bonjour remote for the Audio Harbor iOS app",
-      "UPnP / DLNA network players as an output",
-      "Optional DLNA / UPnP music server",
-      "Prebuilt packages including Raspberry Pi ARM64"
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://petergerov.github.io/audio-harbor-headless/#website",
+        "url": "https://petergerov.github.io/audio-harbor-headless/",
+        "name": "Audio Harbor Headless",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://petergerov.github.io/audio-harbor-headless/#app",
+        "name": "Audio Harbor Headless",
+        "url": "https://petergerov.github.io/audio-harbor-headless/",
+        "image": "https://petergerov.github.io/audio-harbor-headless/images/web/og.jpg",
+        "screenshot": "https://petergerov.github.io/audio-harbor-headless/images/web/shots/lb/desktop-deck.webp",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Raspberry Pi OS, Debian, Ubuntu, macOS, Windows",
+        "softwareVersion": "1.2.12",
+        "description": "Free headless music player for Raspberry Pi, Mac, Linux and Windows. Bit-perfect FLAC and DSD to your USB DAC or UPnP player, with your phone as the remote.",
+        "downloadUrl": "https://github.com/petergerov/audio-harbor-headless/releases/latest",
+        "softwareHelp": "https://github.com/petergerov/audio-harbor-headless#readme",
+        "sameAs": "https://github.com/petergerov/audio-harbor-headless",
+        "author": {
+          "@type": "Person",
+          "name": "Petar Gerov"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "featureList": [
+          "Headless music server and player for Raspberry Pi, Linux, macOS and Windows",
+          "Bit-perfect Exclusive output through ALSA, Core Audio and WASAPI",
+          "DSD to a USB DAC as DoP, from DSF, DFF and SACD ISO",
+          "FLAC, ALAC, WAV, AIFF, AAC and MP3",
+          "Web remote for phone, tablet and desktop",
+          "Remote through the Audio Harbor iOS app",
+          "UPnP / DLNA network players as an output",
+          "Optional DLNA music server",
+          "Plugin rack: CLAP, VST3, AU on the Mac, LV2 on Linux"
+        ]
+      }
     ]
   }
   </script>
@@ -516,6 +544,7 @@
       padding: 6px 12px; border-radius: 980px;
     }
     .code-block {
+      white-space: pre-wrap; overflow-wrap: anywhere;
       margin-top: 28px;
       background: #16130f; color: #e8e0d4;
       font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -563,6 +592,7 @@
     <a href="#how-it-works" class="nav-link">How it works</a>
     <a href="#what-it-does" class="nav-link">What it does</a>
     <a href="#platforms" class="nav-link">Platforms</a>
+    <a href="#faq" class="nav-link">FAQ</a>
     <a href="https://github.com/petergerov/audio-harbor-headless#readme" class="nav-link">Docs</a>
   </div>
   <a href="#get" class="nav-cta">Get Headless</a>
@@ -593,9 +623,9 @@
   </svg>
   <div class="hero-inner">
     <div class="hero-copy">
-      <span class="hero-eyebrow">Mac · Linux · Windows · Headless</span>
+      <span class="hero-eyebrow">Headless music player</span>
       <h1>No desktop UI.<br>Still hear the <em>file</em>.</h1>
-      <p>A quiet audiophile <strong>host</strong> for folders you already own. Exclusive and DoP on native stacks — Core Audio, ALSA, WASAPI. Steer with the Harbor remote: <strong>Deck · Catalogue · Settings</strong>.</p>
+      <p>A quiet audiophile <strong>music player for Raspberry Pi, Mac, Linux and Windows</strong>, for folders you already own. FLAC and DSD go bit-perfect to a USB DAC or on to a network player. Your phone is the remote.</p>
       <div class="hero-actions">
         <a href="https://github.com/petergerov/audio-harbor-headless" class="btn-primary">
           View on GitHub
@@ -689,12 +719,10 @@
         <p>Shared, Exclusive, and DoP on the native path. Unpack the zip and run <code>start.cmd</code>.</p>
       </div>
     </div>
-    <div class="code-block">
-<span class="c"># ~/.audio-harbor-headless/config.toml</span>
+    <div class="code-block"><span class="c"># ~/.audio-harbor-headless/config.toml</span>
 [<span class="k">output</span>]
 mode = <span class="k">"exclusive"</span>
-backend = <span class="k">"native"</span>   <span class="c"># auto | native</span>
-    </div>
+backend = <span class="k">"native"</span>   <span class="c"># auto | native</span></div>
   </div>
 </section>
 
@@ -727,7 +755,7 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
       <div class="host-card">
         <div class="lead">iOS app</div>
         <h3>Bonjour frames</h3>
-        <p>Pair once with a PIN over <code>_audioharbor._tcp</code>. Same settings and queue the web remote sees — local network only.</p>
+        <p>Finds the host over <code>_audioharbor._tcp</code>. Same settings and queue the web remote sees — local network only.</p>
       </div>
     </div>
   </div>
@@ -841,13 +869,13 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
         <div class="step-num">01</div>
         <span class="step-icon">⬇</span>
         <h3>Install the host</h3>
-        <p>Prebuilt archives for Apple Silicon and Intel Mac, Linux x64/ARM64 (Pi), and Windows — or build from source with Node 22 and CMake.</p>
+        <p>An installer for Mac, a one-line install for Raspberry Pi, Debian and Ubuntu, a zip for Windows — or build from source with Node 22 and CMake.</p>
       </div>
       <div class="step">
         <div class="step-num">02</div>
         <span class="step-icon">▤</span>
         <h3>Add library roots</h3>
-        <p>Set folders in <code>config.toml</code>, run <code>harbor rescan</code>. Local SQLite FTS index — titles, albums, search. Nothing leaves the machine.</p>
+        <p>Pick your music folders in Settings → Sources, or in <code>config.toml</code>. The index of artists, albums and titles stays on the machine.</p>
       </div>
       <div class="step">
         <div class="step-num">03</div>
@@ -887,7 +915,7 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
       <div class="feature">
         <span class="feature-icon">⌁</span>
         <h3>Harbor Deck remote</h3>
-        <p>Deck · Catalogue · Settings in the browser — Turntable or Reel-to-Reel stage, queue rail on desktop. Bonjour for the iOS app. Pair once with a PIN.</p>
+        <p>Deck · Catalogue · Settings in the browser — Turntable or Reel-to-Reel stage, queue rail on desktop. Bonjour for the iOS app. No code needed on your own network, or turn on a pairing PIN.</p>
       </div>
       <div class="feature">
         <span class="feature-icon">≡</span>
@@ -947,12 +975,48 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
       <div class="host-card">
         <div class="lead">x64 &amp; ARM64</div>
         <h3>Linux · Raspberry Pi</h3>
-        <p>ALSA <code>hw:</code> for Exclusive/DoP. Prebuilt <code>linux-arm64</code> packages for Pi OS. Needs <code>libasound2</code>.</p>
+        <p>A Debian package with a systemd service: it starts at boot. 64-bit Raspberry Pi OS Bookworm or newer, Debian 12+, Ubuntu 22.04+. ALSA <code>hw:</code> for Exclusive and DoP.</p>
       </div>
       <div class="host-card">
         <div class="lead">x64</div>
         <h3>Windows</h3>
         <p>Native WASAPI Shared / Exclusive / DoP. Unpack the zip and run <code>start.cmd</code>.</p>
+      </div>
+    </div>
+    <div class="code-block" id="raspberry-pi"><span class="c"># Raspberry Pi OS, Debian, Ubuntu: install and start</span>
+curl -fsSL https://github.com/petergerov/audio-harbor-headless/releases/latest/download/install-linux.sh | sudo bash</div>
+    <p class="sound-note">Step by step, with USB drives and network shares: <a href="LINUX.html" style="color: var(--accent);">Install on Raspberry Pi and Linux</a>.</p>
+  </div>
+</section>
+
+<section class="presets-section" id="faq">
+  <div class="container">
+    <div class="section-eyebrow">Questions</div>
+    <h2 class="section-title">Headless playback, answered</h2>
+    <div class="preset-list">
+      <div class="preset">
+        <h3>Can I use a Raspberry Pi as a music player without a screen?</h3>
+        <p>Yes. Audio Harbor Headless runs as a service on 64-bit Raspberry Pi OS and starts at boot. Connect a USB DAC, add your music folder, and open <code>http://ahh.local:8887</code> on your phone.</p>
+      </div>
+      <div class="preset">
+        <h3>Does it play DSD on a Raspberry Pi?</h3>
+        <p>Yes. DSF, DFF and SACD ISO go to a DSD-capable USB DAC as DoP. With any other DAC they are converted to PCM, and the badge on the Deck says so.</p>
+      </div>
+      <div class="preset">
+        <h3>Is playback bit-perfect?</h3>
+        <p>In Exclusive mode the host opens the DAC directly through ALSA, Core Audio or WASAPI, and the sample rate follows the file. The badge shows what really leaves the host.</p>
+      </div>
+      <div class="preset">
+        <h3>Can it play to a streamer or network amp?</h3>
+        <p>Yes. UPnP / DLNA network players show up in the output list next to your DAC. The host can also share your library as a DLNA music server.</p>
+      </div>
+      <div class="preset">
+        <h3>Do I need an app on my phone?</h3>
+        <p>No. The remote is a web page that works in any browser on your network, on phone, tablet and desktop. The Audio Harbor iOS app can connect as well.</p>
+      </div>
+      <div class="preset">
+        <h3>Does it work with Tidal, Qobuz or Spotify?</h3>
+        <p>No. It plays the files you own, from a local disk, a USB drive or a network share. There is no account and no cloud.</p>
       </div>
     </div>
   </div>
@@ -971,7 +1035,7 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
   <h2>Put the library in harbor.</h2>
   <p>Prebuilt packages on GitHub Releases — or clone and build. Config at <code>~/.audio-harbor-headless/config.toml</code>.</p>
   <div class="hero-actions" style="justify-content: center;">
-    <a href="https://github.com/petergerov/audio-harbor-headless/releases" class="btn-cta">Download release</a>
+    <a href="https://github.com/petergerov/audio-harbor-headless/releases/latest" class="btn-cta">Download the latest release</a>
     <a href="https://github.com/petergerov/audio-harbor-headless" class="btn-secondary" style="color:#fff;border-color:rgba(255,255,255,0.35);">Source on GitHub</a>
   </div>
 </section>
@@ -989,7 +1053,9 @@ backend = <span class="k">"native"</span>   <span class="c"># auto | native</spa
     <a href="https://github.com/petergerov/audio-harbor-headless">GitHub</a>
     <a href="https://github.com/petergerov/audio-harbor-headless/releases">Releases</a>
     <a href="https://github.com/petergerov/audio-harbor-headless#readme">README</a>
-    <a href="https://petergerov.github.io/audio-harbor/">Audio Harbor</a>
+    <a href="LINUX.html">Raspberry Pi &amp; Linux</a>
+    <a href="ARCHITECTURE.html">Architecture</a>
+    <a href="https://petergerov.github.io/audio-harbor/">Audio Harbor for Mac</a>
     <a href="https://github.com/petergerov/audio-harbor-headless/issues">Support</a>
   </div>
   <p>© 2026 Gerov. Headless audiophile host — same brand soul as Audio Harbor. Not affiliated with any DAC, label, or streaming service.</p>
