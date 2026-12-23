@@ -235,6 +235,8 @@ export function openPanel(opts: {
   bodyHtml: string;
   primaryLabel?: string;
   onPrimary?: () => void | Promise<void>;
+  /** "Done" where there is nothing to cancel: changes apply at once, or it only shows something. */
+  closeLabel?: 'Cancel' | 'Done';
   /** Wider desktop modal (EQ faders, multiband strip); phone stays full-width. */
   size?: 'default' | 'wide';
   bind?: (root: HTMLElement, close: () => void) => void;
@@ -244,7 +246,7 @@ export function openPanel(opts: {
   if (shell && opts.size === 'wide') shell.classList.add('wide');
   panel.innerHTML = `
     <header class="ah-head bar">
-      <button type="button" class="ah-text-btn" data-close>Cancel</button>
+      <button type="button" class="ah-text-btn" data-close>${opts.closeLabel ?? 'Cancel'}</button>
       <div class="ah-head-titles">
         <p class="ah-kicker">${escapeHtml(opts.title)}</p>
         ${opts.subtitle ? `<p class="ah-sub">${escapeHtml(opts.subtitle)}</p>` : ''}

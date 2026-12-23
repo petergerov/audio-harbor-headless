@@ -42,6 +42,8 @@
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --tab-h: 50px;
   --mini-h: 64px;
   --side-w: 248px;
@@ -7299,4 +7301,275 @@ button.path-crumb:hover,
   font-weight: 700;
   color: var(--tint);
   padding: 0 12px;
+}
+
+/* —— iPhone and iPad fit —— */
+
+/* Phone: Select on the title's line, with a finger-sized target around it. */
+.app-shell:not(.wide) .page-header.phone-quiet .head-action {
+  top: 7px;
+  min-height: 44px;
+  padding: 0 8px;
+  margin-right: -8px;
+}
+
+/* Wide shell on a device with a notch or home indicator: nothing sits under them. */
+.app-shell.wide {
+  --edge-right: max(28px, calc(var(--safe-right) + 12px));
+  grid-template-columns: calc(var(--side-w) + var(--safe-left)) minmax(0, 1fr);
+}
+
+.app-shell.wide .sidebar {
+  padding-left: calc(10px + var(--safe-left));
+}
+
+.app-shell.wide .screen {
+  padding-right: var(--edge-right);
+  padding-bottom: calc(40px + var(--safe-bottom));
+}
+
+.app-shell.wide .screen-top {
+  margin-right: calc(-1 * var(--edge-right));
+  padding-right: var(--edge-right);
+}
+
+.app-shell.wide .screen:has(.now-screen) {
+  padding-top: calc(12px + var(--safe-top));
+  padding-right: max(16px, var(--safe-right));
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.app-shell.wide .page-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Volume open: the stage photo gives up the drawer's height, so the transport stays on screen. */
+.app-shell:not(.wide) .now-screen:has([data-vol-drawer]:not([hidden])) .deck-hero {
+  --deck-mobile-chrome: 412px;
+}
+
+.app-shell.wide .now-screen:not(.has-queue-rail):has([data-vol-drawer]:not([hidden])) .deck-stage.faceplate {
+  --deck-fit-chrome: 480px;
+}
+
+/* iPad upright, iPad Split View, a narrow window: Deck and queue side by side do not fit.
+   Up Next goes under the Deck and scrolls there. */
+@media (max-width: 1039px) and (min-height: 521px) {
+  .app-shell.wide .deck-layout {
+    flex-direction: column;
+  }
+
+  .app-shell.wide .deck-stage.faceplate {
+    flex: 0 0 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* 400px: the Deck without its photo; 300px: the queue and the gaps. */
+  .app-shell.wide .has-queue-rail .deck-hero {
+    width: min(100%, calc((100dvh - 700px) * 16 / 10));
+  }
+
+  .app-shell.wide .has-queue-rail .deck-cover {
+    width: min(26%, 120px);
+    left: 5%;
+    bottom: 8%;
+  }
+
+  .app-shell.wide .deck-queue-rail {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    min-height: 180px;
+  }
+
+  /* Queue closed: the room goes to a taller stage. */
+  .app-shell.wide .now-screen:not(.has-queue-rail) .deck-stage.faceplate {
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+  }
+
+  .app-shell.wide .now-screen:not(.has-queue-rail) .deck-hero {
+    width: min(100%, calc((100cqh - 480px) * 4 / 5));
+    aspect-ratio: 4 / 5;
+  }
+
+  /* All six Settings panes in one line. */
+  .app-shell.wide .segmented {
+    gap: 6px;
+  }
+
+  .app-shell.wide .segmented button {
+    padding: 0 9px;
+    letter-spacing: 0.06em;
+  }
+}
+
+/* Too low for photo, controls and queue: the photo gives way. */
+@media (max-width: 1039px) and (min-height: 521px) and (max-height: 799px) {
+  .app-shell.wide .has-queue-rail .deck-visual {
+    display: none;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 520px) {
+  .app-shell.wide .sidebar {
+    padding-left: calc(6px + var(--safe-left));
+  }
+
+  .app-shell.wide .screen:has(.now-screen) {
+    padding: calc(6px + var(--safe-top)) max(8px, var(--safe-right)) calc(8px + var(--safe-bottom)) 6px;
+  }
+
+  /* Number (or speaker) · title · time, on one line. */
+  .app-shell.wide .deck-queue-list .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  /* The sidebar names the screen: tabs and player share one row, the list gets the rest. */
+  .app-shell.wide .screen {
+    padding-top: calc(10px + var(--safe-top));
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    margin-top: calc(-10px - var(--safe-top));
+    padding-top: calc(10px + var(--safe-top));
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) > * {
+    grid-column: 1 / -1;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) > [data-head],
+  .app-shell.wide .screen-top:has(> .segmented) > .page-header,
+  .app-shell.wide .screen-top:has(> .segmented) > [data-head] > .page-header {
+    display: contents;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) .large-title,
+  .app-shell.wide .screen-top:has(> .segmented) .page-sub,
+  .app-shell.wide .screen-top:has(> .segmented) > .engraved {
+    display: none;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) > .segmented {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+    margin: 0 0 8px;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) > .segmented button {
+    padding: 0 8px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) .header-player {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: 100%;
+    height: 44px;
+    padding: 2px 4px;
+    margin-bottom: 8px;
+  }
+
+  .app-shell.wide .screen-top:has(> .segmented) .search-row {
+    margin-bottom: 8px;
+  }
+}
+
+/* The smallest of them (iPhone SE, mini): previous goes, and the cover too beside the six Settings panes. */
+@media (max-height: 520px) and (max-width: 740px) {
+  .app-shell.wide .deck-style-bar .power-lamp,
+  .app-shell.wide .screen-top .header-player [data-cmd="previous"],
+  .app-shell.wide .screen-top:has([data-pane]) .header-player-main {
+    display: none;
+  }
+
+  .app-shell.wide .screen {
+    padding-left: 14px;
+    --edge-right: max(14px, var(--safe-right));
+  }
+
+  .app-shell.wide .screen-top {
+    margin-left: -14px;
+    padding-left: 14px;
+  }
+
+  .app-shell.wide .time-row {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .app-shell.wide .time-row .now-badge {
+    padding: 4px 7px;
+    font-size: 9px;
+  }
+}
+
+/* Fingers: actions that show on hover are always there, and small keys take a tap around them. */
+@media (hover: none), (pointer: coarse) {
+  .app-shell.wide .row-wrap.has-menu .row-more {
+    opacity: 1;
+    width: 44px;
+  }
+
+  .app-shell.wide .segmented button,
+  .app-shell.wide .search-side,
+  .app-shell.wide .side-row,
+  .path-up,
+  .path-home {
+    min-height: 40px;
+  }
+
+  .path-home {
+    width: 36px;
+  }
+
+  .app-shell.wide .header-player-actions button,
+  .app-shell.wide .header-player-actions .play-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .app-shell.wide .row-play {
+    width: 40px;
+    height: 40px;
+  }
+
+  .volume-drawer input[type="range"] {
+    height: 36px;
+  }
+
+  .deck-pill,
+  .side-plus,
+  .info-btn,
+  .path-play {
+    position: relative;
+  }
+
+  .deck-pill::after,
+  .side-plus::after,
+  .info-btn::after,
+  .path-play::after {
+    content: "";
+    position: absolute;
+    inset: -6px -3px;
+  }
+
+  .side-plus::after,
+  .info-btn::after,
+  .path-play::after {
+    inset: -8px;
+  }
 }

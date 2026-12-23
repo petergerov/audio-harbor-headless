@@ -87,6 +87,7 @@ export function openRackSheet(ctx: AppContext): void {
   if (!rack) return;
   openPanel({
     title: 'Plugin Rack',
+    closeLabel: 'Done',
     bodyHtml: `<div data-rack-body>${bodyHtml(rack)}</div>`,
     bind: (root) => {
       const body = required(root, '[data-rack-body]');

@@ -86,6 +86,7 @@ export function bindInfoNotes(body: HTMLElement): () => void {
     if (!notes.length) return;
     openPanel({
       title: labelText(label) || 'About',
+      closeLabel: 'Done',
       bodyHtml: `<div class="info-sheet">${notes.map((n) => `<p>${n.innerHTML}</p>`).join('')}</div>`,
     });
   };

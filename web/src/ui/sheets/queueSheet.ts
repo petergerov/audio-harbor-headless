@@ -9,6 +9,7 @@ import { openPanel } from '../overlay';
 export function openQueueSheet(deps: QueueDeps): void {
   openPanel({
     title: 'Up Next',
+    closeLabel: 'Done',
     subtitle: queueSourceLine(deps.store.get().queue),
     bodyHtml: `<div class="ah-group queue-list" data-queue-list></div>`,
     bind: (root) => {

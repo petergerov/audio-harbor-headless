@@ -7,11 +7,9 @@ import {
   saveDeckStyle,
   type DeckStyle,
 } from '../../core/deckStyle';
+import { DESKTOP_MQ } from '../../core/device';
 import { escapeAttr, escapeHtml } from '../../core/html';
 import type { Covers } from './covers';
-
-/** Same breakpoint as the desktop shell (`isDesktopUi`). */
-const WIDE_MQ = '(min-width: 700px)';
 
 export interface DeckStageModel {
   style: DeckStyle;
@@ -23,7 +21,7 @@ export interface DeckStageModel {
 
 /** Markup for the photoreal stage + style picker (Turntable / Reel-to-Reel). */
 export function deckStageHtml(model: DeckStageModel): string {
-  const wide = window.matchMedia(WIDE_MQ).matches;
+  const wide = window.matchMedia(DESKTOP_MQ).matches;
   const src = deckStageSrc(model.style, wide);
   return `
     <header class="deck-header">
@@ -76,7 +74,7 @@ export function bindDeckStage(
       onStyleChange(style);
     });
   });
-  const mql = window.matchMedia(WIDE_MQ);
+  const mql = window.matchMedia(DESKTOP_MQ);
   const onWide = () => {
     const photo = root.querySelector<HTMLImageElement>('[data-deck-photo]');
     if (photo) photo.src = deckStageSrc(loadDeckStyle(), mql.matches);

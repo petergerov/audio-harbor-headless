@@ -25,6 +25,7 @@ export function openInsertSheet(rack: RackApi, insert: RackInsert, onRack: (snap
   openPanel({
     title: insert.name,
     subtitle: insert.vendor,
+    closeLabel: 'Done',
     size: spec?.size ?? 'default',
     bodyHtml: `
       <div class="rack-sheet ${spec?.size === 'wide' ? 'is-wide' : ''}">
