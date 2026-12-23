@@ -8,6 +8,7 @@ import { artworkDir, cataloguePath } from '../paths.js';
 import type { Album, Artist, AudioFormat, BrowseScope, Track } from '../types.js';
 import { isSacdIso, listSacdTracks, parseSacdPath } from './sacd.js';
 import { HarborError } from '../errors.js';
+import { byName, matchesWords, nameContains, searchWords } from './search.js';
 
 export const AUDIO_EXT = new Set([
   '.flac',
@@ -146,25 +147,22 @@ export function resolveFolderId(roots: string[], id: string): string | null {
   return isUnderRoots(resolved, [root]) ? resolved : null;
 }
 
-/** FTS5 match for free text: each word a quoted prefix, so punctuation cannot break the syntax. */
-function ftsQuery(query: string): string {
-  return query
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => `"${word.replaceAll('"', '""')}"*`)
-    .join(' ');
-}
-
 /** `a/b` path under the root that holds `filePath`, for sorting and hints. */
 function relativeUnder(roots: string[], filePath: string): string {
   const root = roots.find((r) => isUnderRoots(filePath, [r]));
   return root ? path.relative(path.resolve(root), path.resolve(filePath)).split(path.sep).join('/') : filePath;
 }
 
+/** Paths as a person sorts them ("2" before "10"). Made once: localeCompare is slow on long lists. */
+const PATH_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** How many hits a browse with a query answers unless asked for fewer or more. */
+const SEARCH_LIMIT = 500;
+
 /** A track the search matched, with what scope filters need. */
 export interface SearchHit {
   cataloguePath: string;
+  title: string;
   album: string;
   albumArtist: string;
   albumId: string;
@@ -247,6 +245,8 @@ export interface FolderEntry {
   track: Track | null;
   /** False on a source that is not connected (shown from the catalogue, not the disk). */
   available?: boolean;
+  /** Search hits: where it is, under its root. */
+  relativePath?: string;
 }
 
 /**
@@ -602,61 +602,129 @@ export class Catalogue extends EventEmitter {
     return rows.map((r) => this.toTrack(r));
   }
 
+  /** Songs only, the ones titled like the query first. */
   search(query: string, limit = 50): Track[] {
-    const q = query.trim();
-    if (!q) return this.listTracks(limit, 0);
-    const rows = this.db
-      .prepare(
-        `SELECT t.* FROM tracks_fts f
-         JOIN tracks t ON t.rowid = f.rowid
-         WHERE tracks_fts MATCH ?
-         LIMIT ?`
-      )
-      .all(ftsQuery(q), limit) as Array<Record<string, unknown>>;
-    return rows.map((r) => this.toTrack(r));
+    if (!query.trim()) return this.listTracks(limit, 0);
+    return byName(this.searchHits(query), query, (h) => h.title)
+      .slice(0, Math.max(0, limit))
+      .map((h) => this.getTrack(h.cataloguePath))
+      .filter((t): t is Track => t !== null);
   }
 
-  /** Every track the search finds for `query` — for filtering albums, artists and lists by it. */
+  /**
+   * Every track the search finds for `query`, as the Mac app does: each word begins a word of the
+   * title, artist, album, file name or a label. Folders above the file do not count — a library
+   * in "Music" would match "music" everywhere.
+   */
   searchHits(query: string): SearchHit[] {
-    const q = ftsQuery(query);
-    if (!q) return [];
+    const [first, ...others] = new Set(searchWords(query));
+    if (!first) return [];
+    let ids = this.rowsWithWord(first);
+    for (const word of others) {
+      if (!ids.size) break;
+      const found = this.rowsWithWord(word);
+      ids = new Set([...ids].filter((id) => found.has(id)));
+    }
     const rows = this.db
       .prepare(
-        `SELECT t.catalogue_path, t.album, t.album_artist FROM tracks_fts f
-         JOIN tracks t ON t.rowid = f.rowid
-         WHERE tracks_fts MATCH ?`
+        `SELECT t.catalogue_path, t.title, t.album, t.album_artist FROM json_each(?) j
+         JOIN tracks t ON t.rowid = j.value
+         ORDER BY t.album_artist, t.album, t.disc_number, t.track_number, t.title`
       )
-      .all(q) as Array<{ catalogue_path: string; album: string; album_artist: string }>;
+      .all(JSON.stringify([...ids])) as Array<Record<'catalogue_path' | 'title' | 'album' | 'album_artist', string>>;
     return rows.map((r) => ({
       cataloguePath: r.catalogue_path,
+      title: r.title,
       album: r.album,
       albumArtist: r.album_artist,
       albumId: albumId(r.album_artist, r.album),
     }));
   }
 
+  /** The tracks (by rowid) with a word that begins with `word`, itself one word from `searchWords`. */
+  private rowsWithWord(word: string): Set<number> {
+    const tags = this.db
+      .prepare('SELECT rowid AS id FROM tracks_fts WHERE tracks_fts MATCH ?')
+      .all(`{title artist album album_artist} : "${word}"*`) as Array<{ id: number }>;
+    const ids = new Set(tags.map((r) => r.id));
+    // The index holds the whole path; only the file's own name counts.
+    const paths = this.db
+      .prepare(
+        `SELECT t.rowid AS id, t.catalogue_path AS path FROM tracks_fts f
+         JOIN tracks t ON t.rowid = f.rowid WHERE tracks_fts MATCH ?`
+      )
+      .all(`catalogue_path : "${word}"*`) as Array<{ id: number; path: string }>;
+    for (const row of paths) {
+      if (ids.has(row.id)) continue;
+      if (matchesWords(path.basename(parseSacdPath(row.path)?.filePath ?? row.path), [word])) ids.add(row.id);
+    }
+    const labelled = this.db.prepare(
+      'SELECT t.rowid AS id FROM labels l JOIN tracks t ON t.catalogue_path = l.catalogue_path WHERE l.label = ?'
+    );
+    for (const label of this.allLabels()) {
+      if (!matchesWords(label, [word])) continue;
+      for (const row of labelled.all(label) as Array<{ id: number }>) ids.add(row.id);
+    }
+    return ids;
+  }
+
+  /** Albums with a matching track: first by their title, then by their artist, then by a song. */
+  findAlbums(query: string): Album[] {
+    const ids = new Set(this.searchHits(query).map((h) => h.albumId));
+    return byName(this.albums().filter((a) => ids.has(a.id)), query, (a) => a.title, (a) => a.artist);
+  }
+
+  /** Artists with a matching track, counting those: first by their name, then by an album or song. */
+  findArtists(query: string): Artist[] {
+    const counts = new Map<string, number>();
+    for (const hit of this.searchHits(query)) counts.set(hit.albumArtist, (counts.get(hit.albumArtist) ?? 0) + 1);
+    const artists = this.artists()
+      .filter((a) => counts.has(a.name))
+      .map((a) => ({ ...a, trackCount: counts.get(a.name)! }));
+    return byName(artists, query, (a) => a.name);
+  }
+
+  /** Playlists by their name, then the ones that hold a matching track. */
+  findPlaylists(query: string): Array<{ id: string; name: string; paths: string[] }> {
+    const found = new Set(this.searchHits(query).map((h) => h.cataloguePath));
+    const lists = this.listPlaylists().filter((p) => nameContains(p.name, query) || p.paths.some((x) => found.has(x)));
+    return byName(lists, query, (p) => p.name);
+  }
+
+  /** The tracks among `tracks` the search finds; all of them without a query. */
+  matching(tracks: Track[], query: string): Track[] {
+    if (!query.trim()) return tracks;
+    const found = new Set(this.searchHits(query).map((h) => h.cataloguePath));
+    return tracks.filter((t) => found.has(t.cataloguePath));
+  }
+
+  /** A playlist's matching tracks — all of them when the search finds it by its name. */
+  matchingInPlaylist(playlist: { id: string; name: string }, query: string): Track[] {
+    const tracks = this.playlistTracks(playlist.id);
+    return nameContains(playlist.name, query) ? tracks : this.matching(tracks, query);
+  }
+
   /**
-   * Directories (by name) and tracks (by the search) under every root, sorted by their path
+   * Directories (by name), then tracks (by the search) under every root, each sorted by their path
    * under the root — the remote's Folders search.
    */
   searchFolders(roots: string[], query: string): FolderHit[] {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const hits: FolderHit[] = [];
-    for (const hit of this.searchHits(query)) {
-      const file = parseSacdPath(hit.cataloguePath)?.filePath ?? hit.cataloguePath;
+    if (!query.trim()) return [];
+    const inOrder = (hits: FolderHit[]) =>
+      hits.sort((a, b) => PATH_ORDER.compare(a.relativePath, b.relativePath));
+    const tracks: FolderHit[] = [];
+    for (const { cataloguePath } of this.searchHits(query)) {
+      const file = parseSacdPath(cataloguePath)?.filePath ?? cataloguePath;
       if (!isUnderRoots(file, roots)) continue;
-      hits.push({ kind: 'track', cataloguePath: hit.cataloguePath, relativePath: relativeUnder(roots, hit.cataloguePath) });
+      tracks.push({ kind: 'track', cataloguePath, relativePath: relativeUnder(roots, cataloguePath) });
     }
+    const directories: FolderHit[] = [];
     const rootSet = new Set(roots.map((r) => path.resolve(r)));
     for (const dir of this.trackDirectories()) {
-      if (rootSet.has(dir) || !isUnderRoots(dir, roots)) continue;
-      if (!path.basename(dir).toLowerCase().includes(q)) continue;
-      hits.push({ kind: 'directory', path: dir, relativePath: relativeUnder(roots, dir) });
+      if (rootSet.has(dir) || !isUnderRoots(dir, roots) || !nameContains(path.basename(dir), query)) continue;
+      directories.push({ kind: 'directory', path: dir, relativePath: relativeUnder(roots, dir) });
     }
-    return hits.sort((a, b) =>
-      a.relativePath.localeCompare(b.relativePath, undefined, { numeric: true, sensitivity: 'base' })
-    );
+    return [...inOrder(directories), ...inOrder(tracks)];
   }
 
   /** Directories that hold catalogued tracks, and every directory above them. */
@@ -873,7 +941,13 @@ export class Catalogue extends EventEmitter {
     return [...folders.sort(byName), ...tracks.sort(byName)];
   }
 
-  browse(scope: BrowseScope, roots: string[], folderPath?: string | null) {
+  /**
+   * A scope's top level, or what is inside `folderPath` (a folder, or the id of an album, artist,
+   * playlist or label). With a query only what it finds, the scope's own kind by name first;
+   * Folders then looks through every root.
+   */
+  browse(scope: BrowseScope, roots: string[], folderPath?: string | null, query = '', limit = SEARCH_LIMIT) {
+    if (query.trim()) return this.browseFound(scope, roots, folderPath, query, Math.max(0, limit));
     switch (scope) {
       case 'albums':
         if (folderPath) {
@@ -918,6 +992,44 @@ export class Catalogue extends EventEmitter {
         }));
       default:
         return [];
+    }
+  }
+
+  private browseFound(
+    scope: BrowseScope,
+    roots: string[],
+    parent: string | null | undefined,
+    query: string,
+    limit: number
+  ) {
+    switch (scope) {
+      case 'albums':
+        return (parent ? this.matching(this.albumTracks(parent), query) : this.findAlbums(query)).slice(0, limit);
+      case 'artists':
+        return (parent ? this.matching(this.artistTracks(parent), query) : this.findArtists(query)).slice(0, limit);
+      case 'playlists': {
+        if (!parent) {
+          return this.findPlaylists(query)
+            .slice(0, limit)
+            .map((p) => ({ id: p.id, name: p.name, trackCount: p.paths.length, kind: 'playlist' }));
+        }
+        const playlist = this.getPlaylist(parent);
+        return playlist ? this.matchingInPlaylist(playlist, query).slice(0, limit) : [];
+      }
+      case 'folders':
+        return this.searchFolders(roots, query).slice(0, limit).flatMap((hit): FolderEntry[] => {
+          if (hit.kind === 'directory') {
+            const available = !this.sources.isDisconnected(hit.path);
+            const { path: dir, relativePath } = hit;
+            return [{ name: path.basename(dir), path: dir, isDirectory: true, track: null, available, relativePath }];
+          }
+          const track = this.getTrack(hit.cataloguePath);
+          const file = hit.cataloguePath;
+          const relativePath = hit.relativePath.replace(/#sacd\/\d+$/, '');
+          return track ? [{ name: track.title, path: file, isDirectory: false, track, relativePath }] : [];
+        });
+      default:
+        return this.search(query, limit);
     }
   }
 

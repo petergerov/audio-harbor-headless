@@ -11,7 +11,7 @@ const CACHE_SIZE = 40;
 /** One key per level or search: what the host would answer the same. */
 function keyOf(library: LibraryState): string {
   const query = library.query.trim();
-  return query ? `q:${query}` : `${library.scope}:${drillPath(library) ?? ''}`;
+  return JSON.stringify([library.scope, drillPath(library), query]);
 }
 
 function sameItems(a: BrowseItem[], b: BrowseItem[]): boolean {
@@ -45,15 +45,14 @@ export class LibraryService {
     return Boolean(cached);
   }
 
-  /** Search hits when there is a query, else the browsed level. The latest call wins. */
+  /** The browsed level, with a query only what it finds there. The latest call wins. */
   async load(): Promise<void> {
     const ticket = ++this.loads;
     const library = this.store.get().library;
     const key = keyOf(library);
-    const query = library.query.trim();
     let items: BrowseItem[];
     try {
-      items = query ? await this.api.search(query) : await this.api.browse(library.scope, drillPath(library));
+      items = await this.api.browse(library.scope, drillPath(library), library.query.trim());
     } catch (err) {
       if (ticket === this.loads) {
         // Items already on screen stay; an empty level says why it is empty.

@@ -21,14 +21,17 @@ export interface Navigation {
   openCollection(kind: CollectionKind, id: string, title: string): Promise<void>;
   openPlaylist(id: string, name: string): Promise<void>;
   closeCollection(): void;
+  /** Another scope's top level; what is searched for stays. */
   setLibraryScope(scope: LibraryScope): Promise<void>;
   /** One level up from the album, artist, folder or label open. */
   back(): Promise<void>;
   /** Whether there is a level to go up to. */
   canGoBack(): boolean;
-  openAlbum(album: AlbumRef, inScope?: LibraryScope): Promise<void>;
+  /** An album or artist found by a search shows the songs it found, as in the Mac app. */
+  openAlbum(album: AlbumRef): Promise<void>;
   openArtist(name: string): Promise<void>;
-  openFolder(path: string): Promise<void>;
+  /** `above`: the folders on the way to it, when it is not inside the open one (a search hit). */
+  openFolder(path: string, above?: string[]): Promise<void>;
   /** Straight to a folder on the path above the open one (0 = its library folder). */
   openFolderAt(depth: number): Promise<void>;
   /** The scope's top level (all library folders, all albums …), from any depth. */
@@ -140,7 +143,13 @@ export class Navigator implements Navigation {
       (s) => ({
         tab: 'library',
         collections: withOpen(s.collections, null),
-        library: { ...withoutDrill(s.library), scope: 'playlists', playlist: { id, name }, query: '' },
+        library: {
+          ...withoutDrill(s.library),
+          scope: 'playlists',
+          playlist: { id, name },
+          // Tapped among the hits: the songs found in it. From elsewhere: all of it.
+          query: s.tab === 'library' && s.library.scope === 'playlists' ? s.library.query : '',
+        },
       }),
       'push',
       'forward'
@@ -156,7 +165,7 @@ export class Navigator implements Navigation {
     // move of its own (back returns there).
     const drilled = libraryDepth(routeOf(this.store.get())) > 0;
     await this.move(
-      (s) => ({ library: { ...withoutDrill(s.library), scope, query: '' } }),
+      (s) => ({ library: { ...withoutDrill(s.library), scope } }),
       drilled ? 'push' : 'replace',
       'none'
     );
@@ -179,21 +188,22 @@ export class Navigator implements Navigation {
     await this.move((s) => this.toRoute(s, parent), 'replace', 'back');
   }
 
-  async openAlbum(album: AlbumRef, inScope?: LibraryScope): Promise<void> {
-    await this.drill((s) => ({ library: { ...s.library, album, scope: inScope ?? s.library.scope, query: '' } }));
+  async openAlbum(album: AlbumRef): Promise<void> {
+    await this.drill((s) => ({ library: { ...s.library, album } }));
   }
 
   async openArtist(name: string): Promise<void> {
-    await this.drill((s) => ({ library: { ...s.library, artist: name, query: '' } }));
+    await this.drill((s) => ({ library: { ...s.library, artist: name } }));
   }
 
-  async openFolder(path: string): Promise<void> {
+  async openFolder(path: string, above?: string[]): Promise<void> {
     await this.drill((s) => {
       const library = s.library;
       return {
         library: {
           ...library,
-          folderStack: library.folderPath ? [...library.folderStack, library.folderPath] : library.folderStack,
+          folderStack:
+            above ?? (library.folderPath ? [...library.folderStack, library.folderPath] : library.folderStack),
           folderPath: path,
           query: '',
         },

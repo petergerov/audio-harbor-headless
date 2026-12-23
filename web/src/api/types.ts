@@ -66,6 +66,8 @@ export interface FolderEntry {
   track: Track | null;
   /** False on a source that is not connected (listed from the catalogue). */
   available?: boolean;
+  /** Search hits: where it is, under its library folder. */
+  relativePath?: string;
 }
 
 /** One row of a browse or search answer: an album, an artist, a folder entry or a track. */

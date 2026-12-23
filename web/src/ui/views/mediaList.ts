@@ -38,13 +38,13 @@ function withOffline(subtitle: string, offline: boolean): string {
   return subtitle ? `${NOT_CONNECTED} · ${subtitle}` : NOT_CONNECTED;
 }
 
-/** The library's top level of `scope`, no search: albums, artists or playlists list as entries. */
+/** The library's top level of `scope`, searched or not: albums, artists or playlists list as entries. */
 function listing(scope: ListScope, of: 'albums' | 'artists' | 'playlists'): boolean {
   if (scope.kind !== 'library') return false;
   const library = scope.library;
   const drilled =
     of === 'albums' ? library.album : of === 'artists' ? library.artist : library.playlist;
-  return library.scope === of && !drilled && !library.query.trim();
+  return library.scope === of && !drilled;
 }
 
 const albumEntry: Presenter = (item, scope, ctx) => {
@@ -96,44 +96,35 @@ const playlistEntry: Presenter = (item, scope, ctx) => {
   };
 };
 
-/** An album among search hits (rare): opens it in the Albums scope. */
-const albumSearchHit: Presenter = (item, scope, ctx) => {
-  if (scope.kind !== 'library' || !scope.library.query) return null;
-  if (!item.title || !item.artist || !item.id || item.cataloguePath) return null;
-  const album = { id: item.id, title: item.title, artist: item.artist };
-  const offline = item.available === false;
-  return {
-    row: {
-      kind: 'album',
-      title: album.title,
-      subtitle: withOffline(album.artist, offline),
-      chevron: true,
-      artworkHash: item.artworkHash,
-      unavailable: offline,
-    },
-    selection: { albumId: album.id, title: album.title },
-    open: () => void ctx.nav.openAlbum(album, 'albums'),
-  };
-};
+/** The folders above a search hit, from its library folder down: `/m/a/b` found as `a/b` → `/m`, `/m/a`. */
+function foldersAbove(path: string, relativePath: string): string[] {
+  const names = relativePath.split('/');
+  return names.map((_, i) => {
+    let above = path;
+    for (let up = i; up < names.length; up += 1) above = above.replace(/[/\\][^/\\]*$/, '');
+    return above;
+  });
+}
 
 const folderEntry: Presenter = (item, _scope, ctx) => {
   if (!item.isDirectory) return null;
   const path = String(item.path);
   const name = String(item.name);
   const offline = item.available === false;
+  const found = item.relativePath;
   return {
     // Still opens: what the catalogue knows of it shows, greyed out.
-    row: { kind: 'folder', title: name, subtitle: offline ? NOT_CONNECTED : '', chevron: true, unavailable: offline },
+    row: { kind: 'folder', title: name, subtitle: withOffline(found ?? '', offline), chevron: true, unavailable: offline },
     selection: { folder: path, title: name },
     // No play key on folders: Play is in the row's menu (··· or right click), and the open
     // folder's path bar plays it.
-    open: () => void ctx.nav.openFolder(path),
+    open: () => void ctx.nav.openFolder(path, found ? foldersAbove(path, found) : undefined),
   };
 };
 
 const trackEntry: Presenter = (item, scope, ctx) => {
   if (!(item.cataloguePath || item.track || item.title)) return null;
-  // Folder entries wrap the track; browse and search send it bare.
+  // Folder entries wrap the track; the other scopes send it bare.
   const track: Partial<Track> = item.track && typeof item.track === 'object' ? item.track : item;
   const path = track.cataloguePath ?? item.path ?? '';
   if (!path) return null;
@@ -141,9 +132,11 @@ const trackEntry: Presenter = (item, scope, ctx) => {
   const artist = track.artist ?? '';
   const offline = track.available === false || item.available === false;
   // "Chris Jones · 2003 · 3:52", as in the Mac directory list.
-  const detail = [artist, track.year ? String(track.year) : '', track.durationSecs ? formatTime(track.durationSecs) : '']
+  const about = [artist, track.year ? String(track.year) : '', track.durationSecs ? formatTime(track.durationSecs) : '']
     .filter(Boolean)
     .join(' · ');
+  // Found in Directories: where it is, as on the Mac.
+  const detail = item.relativePath ?? about;
   return {
     row: {
       kind: 'track',
@@ -193,7 +186,6 @@ const PRESENTERS: Presenter[] = [
   albumEntry,
   artistEntry,
   playlistEntry,
-  albumSearchHit,
   folderEntry,
   trackEntry,
 ];
@@ -219,12 +211,12 @@ function playContextFor(cataloguePath: string, scope: ListScope): PlayContext {
 
 /**
  * The playlist or label whose songs the list shows — what a row's menu can take the song out of:
- * an open label, or a playlist opened in Catalogue (not its search hits).
+ * an open label, or a playlist opened in Catalogue.
  */
 export function collectionOf(scope: ListScope): OpenCollection | null {
   if (scope.kind === 'collection') return scope.collection;
-  const { scope: libraryScope, playlist, query } = scope.library;
-  if (libraryScope !== 'playlists' || !playlist || query.trim()) return null;
+  const { scope: libraryScope, playlist } = scope.library;
+  if (libraryScope !== 'playlists' || !playlist) return null;
   return { kind: 'playlist', id: playlist.id, title: playlist.name };
 }
 
@@ -276,9 +268,11 @@ export function paintMediaList(list: HTMLElement, items: BrowseItem[], scope: Li
   list.innerHTML = '';
   if (!items.length) {
     list.innerHTML =
-      scope.kind === 'collection'
-        ? `<div class="empty"><strong>This Collection Is Empty</strong>Add music from your Catalogue.</div>`
-        : `<div class="empty"><strong>No Music</strong>Add a folder in Settings → Sources.</div>`;
+      scope.kind === 'library' && scope.library.query.trim()
+        ? `<div class="empty"><strong>No Matches</strong>Try another name, artist, or album.</div>`
+        : scope.kind === 'collection'
+          ? `<div class="empty"><strong>This Collection Is Empty</strong>Add music from your Catalogue.</div>`
+          : `<div class="empty"><strong>No Music</strong>Add a folder in Settings → Sources.</div>`;
     return;
   }
   const inCollection = collectionOf(scope);

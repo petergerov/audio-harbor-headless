@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { encodeFolderId, resolveFolderId, rootUuid, type Catalogue } from '../library/catalogue.js';
+import { byName, nameContains } from '../library/search.js';
 import type { QueueSource, Track } from '../types.js';
 import { toUuid, trackDto, wirePlaylistId } from './wire.js';
 
@@ -46,38 +47,29 @@ export function findPlaylist(catalogue: Catalogue, id: string) {
 
 /**
  * One page of a scope. With a query, like the Mac's search field: albums, artists and playlists
- * with a matching track (a playlist also by its name), and only the matching tracks inside them;
- * Folders searches every root. `labels` / `labelTracks` are this host's own scopes.
+ * with a matching track (a playlist also by its name), the ones named like it first, and only the
+ * matching tracks inside them; Folders searches every root. `labels` / `labelTracks` are this host's own scopes.
  */
 export function browseLibrary(catalogue: Catalogue, roots: string[], request: BrowseRequest): BrowseResult {
   const offset = Math.max(0, Math.floor(Number(request.offset) || 0));
   const limit = Math.min(Math.max(1, Math.floor(Number(request.limit) || 50)), 200);
   const query = typeof request.query === 'string' ? request.query.trim() : '';
   const parentID = typeof request.parentID === 'string' ? request.parentID : '';
-  const hits = query ? catalogue.searchHits(query) : null;
-  const paths = hits ? new Set(hits.map((h) => h.cataloguePath)) : null;
-  const visible = (tracks: Track[]) => (paths ? tracks.filter((t) => paths.has(t.cataloguePath)) : tracks);
-  const named = (name: string) => query !== '' && name.toLowerCase().includes(query.toLowerCase());
+  const visible = (tracks: Track[]) => catalogue.matching(tracks, query);
 
   switch (request.scope) {
     case 'albums': {
-      const ids = hits ? new Set(hits.map((h) => h.albumId)) : null;
-      const albums = catalogue.albums().filter((a) => !ids || ids.has(a.id));
+      const albums = query ? catalogue.findAlbums(query) : catalogue.albums();
       return page(albums, offset, limit, (a) => ({
         album: { id: toUuid(a.id), title: a.title, artist: a.artist, trackCount: a.trackCount, artworkHash: a.artworkHash },
       }));
     }
     case 'artists': {
-      const counts = new Map<string, number>();
-      for (const hit of hits ?? []) counts.set(hit.albumArtist, (counts.get(hit.albumArtist) ?? 0) + 1);
-      const artists = catalogue
-        .artists()
-        .map((a) => ({ name: a.name, trackCount: hits ? (counts.get(a.name) ?? 0) : a.trackCount }))
-        .filter((a) => a.trackCount > 0);
-      return page(artists, offset, limit, (artist) => ({ artist }));
+      const artists = query ? catalogue.findArtists(query) : catalogue.artists();
+      return page(artists, offset, limit, ({ name, trackCount }) => ({ artist: { name, trackCount } }));
     }
     case 'playlists': {
-      const list = catalogue.listPlaylists().filter((p) => !paths || named(p.name) || p.paths.some((x) => paths.has(x)));
+      const list = query ? catalogue.findPlaylists(query) : catalogue.listPlaylists();
       return page(list, offset, limit, (p) => ({
         playlist: { id: wirePlaylistId(p.id), name: p.name, trackCount: p.paths.length },
       }));
@@ -91,18 +83,22 @@ export function browseLibrary(catalogue: Catalogue, roots: string[], request: Br
     case 'playlistTracks': {
       const playlist = findPlaylist(catalogue, parentID);
       if (!playlist) return NOTHING;
-      const tracks = catalogue.playlistTracks(playlist.id);
-      return page(named(playlist.name) ? tracks : visible(tracks), offset, limit, trackItem);
+      return page(catalogue.matchingInPlaylist(playlist, query), offset, limit, trackItem);
     }
     case 'folders':
       return query
         ? searchFolders(catalogue, roots, query, offset, limit)
         : browseFolders(catalogue, roots, parentID, offset, limit);
     case 'labels': {
-      const labels = catalogue
-        .allLabels()
-        .map((name) => ({ name, tracks: catalogue.tracksForLabel(name) }))
-        .filter((l) => !paths || named(l.name) || visible(l.tracks).length > 0);
+      const all = catalogue.allLabels().map((name) => ({ name, tracks: catalogue.tracksForLabel(name) }));
+      const found = new Set(catalogue.searchHits(query).map((h) => h.cataloguePath));
+      const labels = query
+        ? byName(
+            all.filter((l) => nameContains(l.name, query) || l.tracks.some((t) => found.has(t.cataloguePath))),
+            query,
+            (l) => l.name
+          )
+        : all;
       return page(labels, offset, limit, (l) => ({ label: { name: l.name, trackCount: l.tracks.length } }));
     }
     case 'labelTracks':

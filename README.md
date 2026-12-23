@@ -132,6 +132,7 @@ The Vite remote looks like Audio Harbor: on a desktop like the Mac app, on a pho
 
 - **Phone:** the Deck fits above the floating tab bar without scrolling; Up Next is a sheet; a mini player shows when you leave the Deck; a long press on a row opens its actions.
 - **Desktop:** sidebar (Catalogue · Recordings · Deck · Settings, playlists and labels, a Live / Standby lamp), serif screen titles and a compact player at the top right; on Deck a numbered queue rail on the right.
+- **Search:** finds what the tab lists, by name first — artists in Artists, albums in Albums (by title, then by artist), playlists in Playlists, folders then files in Directories — and after them the ones with a matching song. An opened hit shows only the matching songs; the query stays when you switch tabs. Accents do not matter.
 - **Catalogue:** under the search a path bar — Up, Home, every folder on the way to tap straight back to, and Play. Albums show the artist in amber and an amber play key (desktop); a song shows a speaker in front of its title while it plays and its format quietly at the end.
 - **Settings:** long explanations sit behind an ⓘ at their section's title.
 

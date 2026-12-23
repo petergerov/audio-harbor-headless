@@ -79,14 +79,14 @@ export function libraryDepth(route: Route): number {
 export function parentRoute(route: Route): Route | null {
   if (route.tab === 'collections') return route.open ? { ...route, tab: 'library', open: null } : null;
   if (route.tab !== 'library' || libraryDepth(route) === 0) return null;
-  const up = { ...route, query: '' };
   if (route.scope === 'folders') {
     const folderStack = [...route.folderStack];
-    return { ...up, folderPath: folderStack.pop() ?? null, folderStack };
+    return { ...route, folderPath: folderStack.pop() ?? null, folderStack };
   }
-  if (route.scope === 'albums') return { ...up, album: null };
-  if (route.scope === 'artists') return { ...up, artist: null };
-  return { ...up, playlist: null };
+  // A hit opened from a search: up is the hits again.
+  if (route.scope === 'albums') return { ...route, album: null };
+  if (route.scope === 'artists') return { ...route, artist: null };
+  return { ...route, playlist: null };
 }
 
 /**

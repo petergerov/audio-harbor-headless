@@ -84,6 +84,7 @@ export const libraryRoutes =
 
     app.get('/api/v1/library/scan', async () => catalogue.progress);
 
+    // With q only what it finds, named like it first: artists in artists, albums in albums …
     app.get(
       '/api/v1/browse',
       {
@@ -97,12 +98,17 @@ export const libraryRoutes =
         },
       },
       async ({ query }) => ({
-        items: query.q
-          ? catalogue.search(query.q, query.limit ?? 50)
-          : catalogue.browse(query.scope ?? 'albums', getConfig().library.roots, query.path),
+        items: catalogue.browse(
+          query.scope ?? 'albums',
+          getConfig().library.roots,
+          query.path,
+          query.q,
+          query.limit
+        ),
       })
     );
 
+    // Songs only, whatever the scope.
     app.get(
       '/api/v1/search',
       { schema: { querystring: Type.Object({ q: Type.Optional(Type.String()), limit: Limit }) } },
