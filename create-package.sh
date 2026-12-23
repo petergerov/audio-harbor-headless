@@ -103,8 +103,10 @@ bundle_nodejs() {
     if command -v unzip >/dev/null 2>&1; then
       unzip -q "$tmp/node.zip" -d "$tmp"
     else
-      # PowerShell fallback on GitHub windows runners
-      powershell.exe -NoProfile -Command "Expand-Archive -Path '$tmp/node.zip' -DestinationPath '$tmp' -Force"
+      # PowerShell fallback on GitHub windows runners. It does not know Git Bash's /tmp.
+      local win_tmp
+      win_tmp="$(cygpath -w "$tmp")"
+      powershell.exe -NoProfile -Command "Expand-Archive -Path '$win_tmp\node.zip' -DestinationPath '$win_tmp' -Force"
     fi
     mkdir -p "$dest"
     # Official zip is flat: node.exe at root of extracted folder

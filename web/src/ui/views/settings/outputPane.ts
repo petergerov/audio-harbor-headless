@@ -1,5 +1,5 @@
 import type { SettingsApi } from '../../../api/settingsApi';
-import type { DsdPcmLevel, NetworkDsd, NetworkPlayerFormats, NetworkStream, OutputStatus } from '../../../api/types';
+import type { DsdPcmLevel, NetworkDsd, NetworkPlayerFormats, NetworkStream, OutputChange, OutputStatus } from '../../../api/types';
 import { errorMessage } from '../../../core/errors';
 import { escapeAttr, escapeHtml, required } from '../../../core/html';
 import { openConfirmDialog, showToast } from '../../overlay';
@@ -124,7 +124,7 @@ function statusCells(output: OutputStatus): string {
 /** The output as last seen: the pane shows it at once when opened again. */
 let lastOutput: OutputStatus | null = null;
 
-/** Device, mode, network stream and DSD; status; apply. */
+/** Device, mode, network stream and DSD; status. Every choice applies at once. */
 export class OutputPane implements Pane {
   private refresh: number | undefined;
 
@@ -185,9 +185,6 @@ export class OutputPane implements Pane {
       <p class="footer-note">For DSD converted to PCM, here and on network players. +6 dB matches most DACs' DSD level but can clip hot SACD masters. DoP and DSD sent untouched are left alone.</p>
       <p class="group-label">Status</p>
       <div class="group" data-status>${statusCells(output)}</div>
-      <div class="group">
-        <button type="button" class="cell cell-action" data-apply>Apply Changes</button>
-      </div>
       <p class="footer-note">Exclusive and DoP use the native stack (Core Audio / ALSA / WASAPI).</p>
     `;
 
@@ -204,8 +201,9 @@ export class OutputPane implements Pane {
 
     /** What each network player lists, as it answered. */
     const formats = new Map<string, NetworkPlayerFormats>();
-    /** DSD was changed by hand since the device was picked — keep it. */
-    let dsdTouched = false;
+    /** Changes on their way to the host, one after the other. */
+    let sending: Promise<void> = Promise.resolve();
+    let pending = 0;
 
     // A network player has no Exclusive / DoP mode; it has the stream and DSD choices instead.
     const reflectPick = () => {
@@ -225,6 +223,31 @@ export class OutputPane implements Pane {
       noteExplain.innerHTML = explain;
     };
 
+    /** The pane as the host has it; `keepFocused` leaves a list alone that may be open. */
+    const showOutput = (keepFocused: boolean) => {
+      const free = (select: HTMLSelectElement) => !keepFocused || document.activeElement !== select;
+      const uid = output.selectedUid ?? '';
+      if (free(device)) {
+        device.innerHTML = deviceOptions(output, uid);
+        device.value = uid;
+      }
+      if (free(mode)) mode.value = output.requestedMode;
+      if (free(stream)) stream.value = output.networkStream;
+      if (free(dsd)) dsd.value = output.networkDsd;
+      if (free(dsdLevel)) dsdLevel.value = String(output.dsdPcmLevel);
+      status.innerHTML = statusCells(output);
+      reflectPick();
+    };
+
+    /** Reads the output again, unless a change went out meanwhile: its own read follows. */
+    const readOutput = async (keepFocused: boolean) => {
+      const answer = await this.settings.output();
+      if (pending) return;
+      output = answer;
+      lastOutput = answer;
+      if (root.isConnected) showOutput(keepFocused);
+    };
+
     const loadFormats = async (uid: string) => {
       if (!isNetworkUid(uid)) return;
       let answer: NetworkPlayerFormats;
@@ -234,83 +257,108 @@ export class OutputPane implements Pane {
         return;
       }
       formats.set(uid, answer);
-      if (!root.isConnected || device.value !== uid) return;
-      // Each player keeps its own DSD mode.
-      if (!dsdTouched) dsd.value = answer.dsdMode;
-      reflectPick();
+      if (root.isConnected && device.value === uid) reflectPick();
     };
 
-    device.addEventListener('change', () => {
-      dsdTouched = false;
-      const known = formats.get(device.value)?.dsdMode;
-      dsd.value = device.value === output.selectedUid ? output.networkDsd : (known ?? 'auto');
+    /** Sends one change; then the pane shows what the host made of it, also when it failed. */
+    const send = (change: OutputChange): Promise<void> => {
+      pending += 1;
+      sending = sending.then(async () => {
+        try {
+          await this.settings.setOutput(change);
+        } catch (err) {
+          showToast(errorMessage(err, 'Could not change the output'), { error: true });
+        }
+        pending -= 1;
+        if (!pending) await readOutput(false).catch(() => undefined);
+      });
+      return sending;
+    };
+
+    // A player that changes the samples turns DoP into loud noise: ask before it goes out.
+    // Until then (and when the answer is no) the pane keeps showing what is in use.
+    const confirmDop = (change: OutputChange) => {
+      showOutput(false);
+      openConfirmDialog({
+        title: 'Use DoP?',
+        message:
+          'If the player changes the samples — volume below 100\u00a0%, resampling, EQ — DoP plays as loud noise. Turn the amp down before the first DSD track.',
+        confirmLabel: 'Use DoP',
+        onConfirm: () => send(change),
+      });
+    };
+
+    device.addEventListener('change', async () => {
+      const uid = device.value;
+      if (!isNetworkUid(uid)) {
+        reflectPick();
+        void send({ deviceUid: uid || null });
+        return;
+      }
+      // Each player keeps its own DSD mode: known before the player is used, as it may be DoP.
+      pending += 1; // no refresh puts the old device back while the host asks the player
+      let answer: NetworkPlayerFormats | undefined;
+      try {
+        answer = await this.settings.networkFormats(uid);
+        formats.set(uid, answer);
+      } catch (err) {
+        showToast(errorMessage(err, 'Could not change the output'), { error: true });
+      }
+      pending -= 1;
+      if (!root.isConnected || device.value !== uid) return; // left, or another pick since
+      if (!answer) {
+        showOutput(false);
+        return;
+      }
+      if (answer.dsdMode === 'dop' && stream.value === 'full' && uid !== output.selectedUid) {
+        confirmDop({ deviceUid: uid });
+        return;
+      }
+      dsd.value = answer.dsdMode;
       reflectPick();
-      void loadFormats(device.value);
+      void send({ deviceUid: uid });
     });
-    stream.addEventListener('change', reflectPick);
+
+    mode.addEventListener('change', () => void send({ mode: mode.value }));
+
+    stream.addEventListener('change', () => {
+      const change: OutputChange = { networkStream: stream.value as NetworkStream };
+      // DoP goes out with Full only (Wi‑Fi makes DSD PCM).
+      if (stream.value === 'full' && dsd.value === 'dop') {
+        confirmDop(change);
+        return;
+      }
+      reflectPick();
+      void send(change);
+    });
+
     dsd.addEventListener('change', () => {
-      dsdTouched = true;
+      const uid = device.value;
+      const change: OutputChange = { deviceUid: uid, networkDsd: dsd.value as NetworkDsd };
+      if (dsd.value === 'dop') {
+        confirmDop(change);
+        // The note shows the player's volume for DoP.
+        void loadFormats(uid);
+        return;
+      }
       reflectPick();
-      // The note shows the player's volume for DoP.
-      if (dsd.value === 'dop') void loadFormats(device.value);
+      void send(change);
     });
+
+    dsdLevel.addEventListener('change', () => void send({ dsdPcmLevel: Number(dsdLevel.value) as DsdPcmLevel }));
+
     reflectPick();
     void loadFormats(device.value);
+    // Shown from memory: what the host has now follows right behind.
+    void discovering.then(() => readOutput(true)).catch(() => undefined);
 
-    this.refresh = window.setInterval(async () => {
+    this.refresh = window.setInterval(() => {
       if (!root.isConnected) {
         this.dispose();
         return;
       }
-      try {
-        output = await this.settings.output();
-        lastOutput = output;
-      } catch {
-        return;
-      }
-      status.innerHTML = statusCells(output);
-      if (document.activeElement === device) return;
-      const value = device.value;
-      device.innerHTML = deviceOptions(output, value);
-      device.value = value;
-      reflectPick();
+      if (!pending) void readOutput(true).catch(() => undefined);
     }, REFRESH_MS);
-
-    const apply = async () => {
-      const toNetwork = isNetworkUid(device.value);
-      try {
-        await this.settings.setOutput({
-          deviceUid: device.value || null,
-          mode: mode.value,
-          networkStream: stream.value as NetworkStream,
-          networkDsd: toNetwork ? (dsd.value as NetworkDsd) : undefined,
-          dsdPcmLevel: Number(dsdLevel.value) as DsdPcmLevel,
-        });
-        showToast('Output updated');
-      } catch (err) {
-        showToast(errorMessage(err, 'Could not change the output'), { error: true });
-      }
-      await this.render(root);
-    };
-
-    required(root, '[data-apply]').addEventListener('click', () => {
-      // DoP goes out with Full only (Wi‑Fi makes DSD PCM).
-      const dopNow =
-        device.value === output.selectedUid && output.networkDsd === 'dop' && output.networkStream === 'full';
-      const dopNext = isNetworkUid(device.value) && dsd.value === 'dop' && stream.value === 'full';
-      // A player that changes the samples turns DoP into loud noise: ask when it is turned on.
-      if (dopNext && !dopNow) {
-        openConfirmDialog({
-          title: 'Use DoP?',
-          message:
-            'If the player changes the samples — volume below 100\u00a0%, resampling, EQ — DoP plays as loud noise. Turn the amp down before the first DSD track.',
-          confirmLabel: 'Use DoP',
-          onConfirm: apply,
-        });
-        return;
-      }
-      void apply();
-    });
   }
 
   dispose(): void {

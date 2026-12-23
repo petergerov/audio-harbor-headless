@@ -380,10 +380,11 @@ export interface Selection {
   title: string;
 }
 
+/** What to change about the output; what is left out stays as the host has it. */
 export interface OutputChange {
-  deviceUid: string | null;
-  mode: string;
-  networkStream: NetworkStream;
+  deviceUid?: string | null;
+  mode?: string;
+  networkStream?: NetworkStream;
   /** Stored for the picked network player. */
   networkDsd?: NetworkDsd;
   dsdPcmLevel?: DsdPcmLevel;
