@@ -7,9 +7,9 @@ import { systemStatus } from '../../system.js';
 import type { AppContext } from '../context.js';
 import { OneOf } from '../schemas.js';
 
-/** The Settings snapshot, music sharing, and the host itself: status, update, power, GPIO. */
+/** The Settings snapshot, music sharing, and the host itself: status, update, power, log, GPIO. */
 export const systemRoutes =
-  ({ getConfig, playback, power, settings, sharing, sources, startSignal, updates }: AppContext): FastifyPluginAsyncTypebox =>
+  ({ getConfig, hostLog, playback, power, settings, sharing, sources, startSignal, updates }: AppContext): FastifyPluginAsyncTypebox =>
   async (app) => {
     // The same snapshot the iOS app gets (Swift SettingsSnapshot).
     app.get('/api/v1/settings', async () => settings.snapshot());
@@ -105,6 +105,13 @@ export const systemRoutes =
 
     app.put('/api/v1/power/button', { schema: { body: Type.Object({ on: Type.Boolean() }) } }, async (req) =>
       power.setButton(req.body.on)
+    );
+
+    // Linux package: the system log kept on disk across restarts (root helper harbor-log).
+    app.get('/api/v1/log', async () => hostLog.status());
+
+    app.put('/api/v1/log', { schema: { body: Type.Object({ on: Type.Boolean() }) } }, async (req) =>
+      hostLog.set(req.body.on)
     );
 
     // Raspberry Pi: a GPIO (17 = pin 11 by default) high while Harbor runs.

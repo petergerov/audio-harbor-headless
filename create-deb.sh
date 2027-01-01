@@ -80,7 +80,7 @@ chmod 755 "$PKG$PREFIX/start.sh"
 ln -s "$PREFIX/start.sh" "$PKG/usr/bin/audioharbor"
 install -m 644 "$ROOT/packaging/linux/audioharbor@.service" "$PKG/usr/lib/systemd/system/"
 install -m 755 "$ROOT/packaging/linux/harbor-drive" "$ROOT/packaging/linux/harbor-update" \
-  "$ROOT/packaging/linux/harbor-power" "$PKG/usr/libexec/audio-harbor-headless/"
+  "$ROOT/packaging/linux/harbor-power" "$ROOT/packaging/linux/harbor-log" "$PKG/usr/libexec/audio-harbor-headless/"
 install -m 440 "$ROOT/packaging/linux/sudoers" "$PKG/etc/sudoers.d/audio-harbor-headless"
 if command -v visudo >/dev/null 2>&1; then
   visudo -cqf "$PKG/etc/sudoers.d/audio-harbor-headless" || { echo "sudoers file invalid" >&2; exit 1; }

@@ -3,6 +3,7 @@ import type {
   DriveList,
   FolderListing,
   Mount,
+  HostLogStatus,
   PowerStatus,
   ScanProgress,
   StartSignalStatus,
@@ -55,6 +56,9 @@ export interface SettingsApi {
   powerAction(action: 'poweroff' | 'reboot'): Promise<void>;
   /** The power button on GPIO3 (Pi 3/4) on or off; works after the next restart. */
   setPowerButton(on: boolean): Promise<PowerStatus>;
+  /** Linux package: whether the system log survives a restart of the host. */
+  hostLog(): Promise<HostLogStatus>;
+  setHostLog(on: boolean): Promise<HostLogStatus>;
   /** Raspberry Pi: the GPIO that goes high while Harbor runs. */
   startSignal(): Promise<StartSignalStatus>;
   setStartSignal(change: { enabled?: boolean; gpio?: number }): Promise<StartSignalStatus>;
@@ -174,6 +178,14 @@ export class HttpSettingsApi implements SettingsApi {
 
   setPowerButton(on: boolean): Promise<PowerStatus> {
     return this.http.put('/api/v1/power/button', { on });
+  }
+
+  hostLog(): Promise<HostLogStatus> {
+    return this.http.get('/api/v1/log');
+  }
+
+  setHostLog(on: boolean): Promise<HostLogStatus> {
+    return this.http.put('/api/v1/log', { on });
   }
 
   startSignal(): Promise<StartSignalStatus> {

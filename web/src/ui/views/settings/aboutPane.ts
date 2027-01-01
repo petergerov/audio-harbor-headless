@@ -1,6 +1,6 @@
 import type { SettingsApi } from '../../../api/settingsApi';
 import { reloadRemote } from '../../reloadRemote';
-import type { PowerStatus, StartSignalStatus, SystemStatus, UpdateStatus } from '../../../api/types';
+import type { HostLogStatus, PowerStatus, StartSignalStatus, SystemStatus, UpdateStatus } from '../../../api/types';
 import { errorMessage } from '../../../core/errors';
 import { escapeHtml, required } from '../../../core/html';
 import type { Store } from '../../../core/store';
@@ -195,6 +195,24 @@ function powerNote(s: PowerStatus): string {
   }
 }
 
+/** The switch for keeping the system log, or that the system keeps it by itself. */
+function hostLogHtml(s: HostLogStatus): string {
+  if (s.state === 'external') {
+    return `<div class="cell"><span>Keep Log After Restart</span><span class="value">On</span></div>`;
+  }
+  return `
+    <label class="cell">
+      <span>Keep Log After Restart</span>
+      <input type="checkbox" role="switch" class="switch" data-log-on ${s.state === 'on' ? 'checked' : ''} />
+    </label>`;
+}
+
+function hostLogNote(s: HostLogStatus): string {
+  return s.state === 'external'
+    ? "The system's own settings keep the log on disk."
+    : 'Saves the system log of the whole host on its disk or SD card, 200 MB at most, to find out later what went wrong. Off, a restart erases it.';
+}
+
 /** The start signal's switch and GPIO picker. */
 function startSignalHtml(s: StartSignalStatus): string {
   const options = s.choices
@@ -276,6 +294,11 @@ export class AboutPane implements Pane {
         <div class="group" data-power></div>
         <p class="footer-note" data-power-note hidden></p>
       </div>
+      <div data-log-section hidden>
+        <p class="group-label">System Log</p>
+        <div class="group" data-log></div>
+        <p class="footer-note" data-log-note></p>
+      </div>
       <div data-signal-section hidden>
         <p class="group-label">GPIO</p>
         <div class="group" data-signal></div>
@@ -304,6 +327,7 @@ export class AboutPane implements Pane {
 
     this.renderUpdate(root);
     this.renderPower(root);
+    this.renderHostLog(root);
     this.renderStartSignal(root);
 
     const pinValue = required(root, '[data-pin]');
@@ -418,6 +442,33 @@ export class AboutPane implements Pane {
     };
     void this.api
       .power()
+      .then(paint)
+      .catch(() => undefined);
+  }
+
+  /** Linux package: the system log kept across restarts, off by default. */
+  private renderHostLog(root: HTMLElement): void {
+    const section = required(root, '[data-log-section]');
+    const group = required(root, '[data-log]');
+    const note = required(root, '[data-log-note]');
+    const paint = (s: HostLogStatus) => {
+      section.hidden = s.state === 'unsupported';
+      if (section.hidden) return;
+      group.innerHTML = hostLogHtml(s);
+      note.textContent = hostLogNote(s);
+      const toggle = group.querySelector<HTMLInputElement>('[data-log-on]');
+      toggle?.addEventListener('change', async () => {
+        toggle.disabled = true;
+        try {
+          paint(await this.api.setHostLog(toggle.checked));
+        } catch (err) {
+          showToast(errorMessage(err, 'Could not change it'), { error: true });
+          paint(s);
+        }
+      });
+    };
+    void this.api
+      .hostLog()
       .then(paint)
       .catch(() => undefined);
   }

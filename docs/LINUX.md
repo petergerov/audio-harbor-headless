@@ -120,7 +120,7 @@ Settings → About shows the host: CPU load (on a Raspberry Pi with the SoC temp
 The QR code the host prints at start is in the journal:
 
 ```bash
-journalctl -u audioharbor@pi -b --no-pager | tail -40
+journalctl -u audioharbor@$USER -b --no-pager | tail -40
 ```
 
 ## What gets installed
@@ -133,7 +133,8 @@ journalctl -u audioharbor@pi -b --no-pager | tail -40
 | `/usr/libexec/audio-harbor-headless/harbor-drive` | root helper that sets up drives in `/etc/fstab` (see [Music on a USB drive](#music-on-a-usb-drive)) |
 | `/usr/libexec/audio-harbor-headless/harbor-update` | root helper that installs a newer release (see [Update from the remote](#update-from-the-remote)) |
 | `/usr/libexec/audio-harbor-headless/harbor-power` | root helper that shuts the host down or restarts it, and turns the Raspberry Pi power button on or off (see [Shut down and restart](#shut-down-and-restart)) |
-| `/etc/sudoers.d/audio-harbor-headless` | lets the group `harbor-drives` run these three helpers, and nothing else, as root |
+| `/usr/libexec/audio-harbor-headless/harbor-log` | root helper that keeps the system log across restarts (see [Keep the system log](#keep-the-system-log)) |
+| `/etc/sudoers.d/audio-harbor-headless` | lets the group `harbor-drives` run these four helpers, and nothing else, as root |
 | `/etc/audio-harbor-headless/<name>.cred` | login of an SMB share set up from the remote (root only), created then |
 | `/opt/audio-harbor-headless/engine/build/Release/harbor-fx` | the plugin rack's process (CLAP, VST3, LV2 through `liblilv-0-0`), started by the engine when the rack holds plugins |
 | `/opt/audio-harbor-headless/plugins/` | shipped plugins: `clap/lsp-plugins.clap` (LSP Plugins, no UI), `presets/lsp/` (LSP's own presets) and `LICENSES/` |
@@ -145,15 +146,17 @@ journalctl -u audioharbor@pi -b --no-pager | tail -40
 
 Because it runs as a normal user, everything stays where a manual start puts it: `audioharbor pair` and `audioharbor rescan` in a terminal work on the same data, and folders the user can read are readable for the host.
 
+The part after `@` is the Linux user the service runs as. `$USER` is the one you are logged in as; put another name there if Harbor runs as someone else.
+
 ```bash
-sudo systemctl status audioharbor@pi
-sudo systemctl restart audioharbor@pi
-sudo systemctl stop audioharbor@pi          # until the next boot
-sudo systemctl disable --now audioharbor@pi # no autostart
-journalctl -u audioharbor@pi -f             # log
+sudo systemctl status audioharbor@$USER
+sudo systemctl restart audioharbor@$USER
+sudo systemctl stop audioharbor@$USER          # until the next boot
+sudo systemctl disable --now audioharbor@$USER # no autostart
+journalctl -u audioharbor@$USER -f             # log
 ```
 
-For another user: `sudo systemctl enable --now audioharbor@anna` (and `disable --now` the old one).
+For another user: `sudo systemctl enable --now audioharbor@anna` (and `disable --now` the old one). An instance for a user that does not exist cannot start and is retried every 5 s; installing or updating the `.deb` points it out but changes nothing. Turn it off with `sudo systemctl disable --now audioharbor@<user>`.
 
 Terminal commands:
 
@@ -174,12 +177,12 @@ The rack (Settings → Rack, and the fader button on the Deck) runs LV2, CLAP an
 
 ```bash
 sudo apt install x42-plugins          # x42 EQ, digital peak limiter, compressor (LV2)
-sudo systemctl restart audioharbor@pi  # or: Settings → Rack → Add Plugin → Look Again
+sudo systemctl restart audioharbor@$USER  # or: Settings → Rack → Add Plugin → Look Again
 ```
 
 LV2 is found where lilv looks (`/usr/lib/lv2`, `/usr/local/lib/lv2`, `~/.lv2` of the service user, or `LV2_PATH`), CLAP in the shipped `plugins/clap`, `/usr/lib/clap`, `~/.clap` and `CLAP_PATH`, VST3 in `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` and `VST3_PATH` (a bundle needs a build for the machine: `Contents/aarch64-linux` on a Pi, `x86_64-linux` on a PC). Only stereo effects can go in the rack. Plugins run in `harbor-fx`, not in the host: one that crashes does not stop the music.
 
-**Plugin windows on a desktop:** on a Linux machine with an X11 desktop (or XWayland), a plugin's own editor can open on its screen — *Open the Plugin Window* in the plugin's sheet. CLAP and VST3 editors and LV2 X11 UIs (x42, LSP from apt, Calf …) are embedded in a window of their own; what is turned there reaches the remote within a moment. The included LSP CLAP has no editor (built without its UI). harbor-fx needs a `DISPLAY` and the right to use it, which the service does not have; on a desktop, give it both with a drop-in (`sudo systemctl edit audioharbor@pi`):
+**Plugin windows on a desktop:** on a Linux machine with an X11 desktop (or XWayland), a plugin's own editor can open on its screen — *Open the Plugin Window* in the plugin's sheet. CLAP and VST3 editors and LV2 X11 UIs (x42, LSP from apt, Calf …) are embedded in a window of their own; what is turned there reaches the remote within a moment. The included LSP CLAP has no editor (built without its UI). harbor-fx needs a `DISPLAY` and the right to use it, which the service does not have; on a desktop, give it both with a drop-in (`sudo systemctl edit audioharbor@$USER`):
 
 ```ini
 [Service]
@@ -402,6 +405,16 @@ journalctl -u audio-harbor-update --no-pager | tail -30
 
 A failure shows under Software Update (e.g. `could not look up v1.0.3 on GitHub`); **Install** tries again. A release rebuilt under the same version number is not offered — use the installer with `HARBOR_REINSTALL=1` above.
 
+## WLAN power save (Raspberry Pi)
+
+With WLAN power save on, a Pi can stop answering on the network while it still runs. On a Raspberry Pi the `.deb` therefore turns it off in `/etc/NetworkManager/conf.d/zz-audio-harbor-headless.conf` — once: on a fresh install, or on the first update to 1.2.13 or newer. This is for the whole Pi and costs a little power. A `wifi.powersave` setting of your own there is left alone, and if you delete the file, it stays deleted. Removing the package removes it.
+
+## Keep the system log
+
+Raspberry Pi OS keeps the system log in RAM, to spare the SD card: a restart erases what went wrong. Settings → About → **Keep Log After Restart** (off by default, from 1.2.13 on) saves the log of the whole host on disk, 200 MB at most. `journalctl -b -1` then shows the previous boot. Switched off again, nothing new is saved; what is there stays in `/var/log/journal`. Where the system keeps the log anyway, About shows *On* without the switch.
+
+The switch writes `/etc/systemd/journald.conf.d/90-audio-harbor-headless.conf`. From a terminal: `sudo /usr/libexec/audio-harbor-headless/harbor-log on` (or `off`; without either it prints the state).
+
 ## Shut down and restart
 
 A Raspberry Pi has no off switch: pulling the plug while it writes can damage the SD card. Settings → About → **Power**:
@@ -488,7 +501,7 @@ No service; start it yourself (or write a unit like `packaging/linux/audioharbor
 | Symptom | Check |
 |---|---|
 | `ahh.local` not found | the host answers mDNS itself (`ahh.local` / `audioharbor-headless.local`; it may have taken `ahh-2.local` — see the journal). Phone and Pi on the same network? Or use the IP URL from the journal. |
-| Service does not start | `journalctl -u audioharbor@pi -b` — e.g. port 8887 taken by a manual `./start.sh`. |
+| Service does not start | `journalctl -u audioharbor@$USER -b` — e.g. port 8887 taken by a manual `./start.sh`. |
 | Output list differs from `aplay -l` (a card missing, or an output twice) | send `aplay -l` and a screenshot of Settings → Output. The list is one entry per playback device of each card, named like the card (`SMSL USB AUDIO`); a card with several outputs shows `card · output`. |
 | Selected DAC shows as missing after an update | it is not connected, or its card id changed (`aplay -l`, the name after `card N:`). Pick it again under Settings → Output. |
 | No DAC in the device list | `aplay -l` lists the ALSA cards; the user needs the `audio` group for a manual start (`sudo usermod -aG audio pi`, log in again). The service has it already. |

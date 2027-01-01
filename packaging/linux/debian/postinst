@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fresh install: enable the service for the installing user.
 # Upgrade: restart the instances that run.
+# Raspberry Pi: WLAN power save off.
 set -e
 
 pick_user() {
@@ -31,6 +32,53 @@ if [ "$1" = "configure" ]; then
     u="${unit##*/audioharbor@}"
     add_gpio "${u%.service}"
   done
+fi
+
+# An instance for a user that does not exist (audioharbor@pi copied from a guide)
+# cannot start, and systemd retries it every 5 s. Only say so: what runs is the owner's call.
+if [ "$1" = "configure" ]; then
+  for unit in /etc/systemd/system/multi-user.target.wants/audioharbor@*.service; do
+    [ -L "$unit" ] || continue
+    name="${unit##*/}"
+    u="${name#audioharbor@}"
+    u="${u%.service}"
+    if id "$u" >/dev/null 2>&1; then continue; fi
+    echo "Note: $name cannot start, there is no user $u. To turn it off: sudo systemctl disable --now $name"
+  done
+fi
+
+is_raspberry_pi() {
+  grep -qa "Raspberry Pi" /proc/device-tree/model 2>/dev/null
+}
+
+# With power save on, the Pi's WLAN can stop answering while the host still runs.
+wifi_powersave_off() {
+  dir=/etc/NetworkManager/conf.d
+  [ -d "$dir" ] || return 0
+  # A setting made by the user stays. Ubuntu's own default is none; zz- sorts after it.
+  if grep -rqs --exclude=default-wifi-powersave-on.conf "^[[:space:]]*wifi\.powersave" /etc/NetworkManager/NetworkManager.conf "$dir"; then return 0; fi
+  printf '# Written by audio-harbor-headless: keeps the host reachable. 2 = off.\n[connection]\nwifi.powersave=2\n' \
+    > "$dir/zz-audio-harbor-headless.conf"
+  echo "WLAN power save is off ($dir/zz-audio-harbor-headless.conf)."
+  # Now, without dropping the connection this may be installed over.
+  if [ -d /run/systemd/system ] && command -v nmcli >/dev/null; then
+    nmcli general reload conf >/dev/null 2>&1 || true
+  fi
+  if command -v iw >/dev/null; then
+    for w in /sys/class/net/*/wireless; do
+      [ -e "$w" ] || continue
+      w="${w%/wireless}"
+      iw dev "${w##*/}" set power_save off 2>/dev/null || true
+    done
+  fi
+}
+
+# Once: on a fresh install, or on the first update to a version that does this.
+# A file deleted later stays deleted.
+if [ "$1" = "configure" ] && is_raspberry_pi; then
+  if [ -z "$2" ] || dpkg --compare-versions "$2" lt 1.2.13; then
+    wifi_powersave_off || true
+  fi
 fi
 
 if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then

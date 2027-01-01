@@ -1,5 +1,6 @@
 #!/bin/sh
 # On removal: stop and disable every audioharbor@<user> instance.
+# The WLAN setting (postinst) and the log setting (harbor-log) go too, from the next boot on.
 # User data in ~/.audio-harbor-headless stays.
 set -e
 
@@ -11,6 +12,8 @@ if [ "$1" = "remove" ]; then
     [ -L "$link" ] || continue
     systemctl disable "$(basename "$link")" 2>/dev/null || rm -f "$link"
   done
+  rm -f /etc/NetworkManager/conf.d/zz-audio-harbor-headless.conf \
+    /etc/systemd/journald.conf.d/90-audio-harbor-headless.conf
 fi
 
 exit 0

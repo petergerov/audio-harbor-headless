@@ -1,0 +1,67 @@
+#!/bin/bash
+# Root helper for the web remote: keeps the system log (journald) across restarts, or not.
+# The service runs it through sudo (/etc/sudoers.d/audio-harbor-headless, group harbor-drives).
+#
+#   harbor-log            prints state=off|on|external
+#   harbor-log on | off   writes or removes our journald drop-in; works at once
+#
+# Raspberry Pi OS keeps the log in RAM to spare the SD card. on: kept on disk, 200 MB at most.
+# external: kept already, by the system or by hand. off removes our file only; logs stay on disk.
+# Errors go to stderr, one line.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+
+DIR=/etc/systemd/journald.conf.d
+FILE="$DIR/90-audio-harbor-headless.conf"
+
+die() { echo "$*" >&2; exit 1; }
+
+[[ "$(id -u)" -eq 0 ]] || die "harbor-log must run as root"
+
+# What journald does with all its files read: the last Storage= counts.
+kept() {
+  local storage
+  storage="$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null \
+    | sed -n 's/^[[:space:]]*Storage[[:space:]]*=[[:space:]]*\([a-z]*\).*/\1/p' | tail -1)" || true
+  case "${storage:-auto}" in
+    persistent) return 0 ;;
+    auto) [[ -d /var/log/journal ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+log_status() {
+  if ! kept; then
+    echo state=off
+  elif [[ -f "$FILE" ]]; then
+    echo state=on
+  else
+    echo state=external
+  fi
+}
+
+log_set() {
+  if [[ "$1" == on ]]; then
+    kept && return 0
+    mkdir -p "$DIR"
+    printf '# Written by audio-harbor-headless (Settings → About → System Log).\n[Journal]\nStorage=persistent\nSystemMaxUse=200M\n' >"$FILE"
+    if ! kept; then
+      rm -f "$FILE"
+      die "another file in $DIR turns the saved log off — change it there"
+    fi
+    systemctl restart systemd-journald || die "could not restart the system log"
+    # What is in RAM since the start goes to disk too.
+    journalctl --flush || die "could not save the log"
+  else
+    [[ -f "$FILE" ]] || return 0
+    rm -f "$FILE"
+    systemctl restart systemd-journald || die "could not restart the system log"
+  fi
+}
+
+case "${1:-}" in
+  "") log_status ;;
+  on | off) log_set "$1" ;;
+  *) die "usage: harbor-log [on|off]" ;;
+esac

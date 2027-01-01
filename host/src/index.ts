@@ -9,6 +9,7 @@ import { Catalogue, isUnderRoots } from './library/catalogue.js';
 import { SourceOrigins } from './library/origins.js';
 import { SourceMonitor } from './library/sources.js';
 import { lanBaseUrl } from './net.js';
+import { HostLog } from './hostLog.js';
 import { HostPower } from './hostPower.js';
 import { loadPairing, rotatePin } from './pairing.js';
 import { hostPackagePath } from './paths.js';
@@ -144,6 +145,7 @@ async function main(): Promise<void> {
     settings,
     sharing,
     updates,
+    hostLog: new HostLog(),
     power: new HostPower(),
     startSignal,
     remoteUrl: () => remoteUrl,

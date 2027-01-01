@@ -1,4 +1,5 @@
 import type { AccessPolicy } from '../access.js';
+import type { HostLog } from '../hostLog.js';
 import type { HostPower } from '../hostPower.js';
 import type { Catalogue } from '../library/catalogue.js';
 import type { SourceOrigins } from '../library/origins.js';
@@ -26,6 +27,8 @@ export interface AppContext {
   sharing: Sharing;
   /** The latest release, and installing it (Settings → About). */
   updates: Updater;
+  /** The system log kept across restarts, or not (Settings → About → System Log). */
+  hostLog: HostLog;
   /** Shut down / restart the host, and the Raspberry Pi's power button (Settings → About). */
   power: HostPower;
   /** Raspberry Pi: a GPIO high while Harbor runs (Settings → About → Start Signal). */

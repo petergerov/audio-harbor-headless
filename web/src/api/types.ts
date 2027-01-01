@@ -287,6 +287,11 @@ export interface UpdateStatus {
   message: string | null;
 }
 
+/** The system log across restarts of the host: on — kept by Harbor; external — kept anyway. */
+export interface HostLogStatus {
+  state: 'off' | 'on' | 'external' | 'unsupported';
+}
+
 /**
  * Shut down / restart from the remote, and the power button on GPIO3 of a Raspberry Pi 3/4:
  * builtin — a Pi 5 has its own; external — set in config.txt by hand; blocked — GPIO3 is used
